@@ -97,8 +97,10 @@
       </div>
       <button type="button" class="chip" id="noNotaChip" style="display:none" onclick="setNoNota(false)" title="Lepas saringan">Selesai tanpa nota ×</button>
       <span class="push">
+        <label class="pilih-semua" title="Centang semua kegiatan yang tampil, lalu pilih aksi di bawah"><input type="checkbox" id="pilihSemua" onchange="pilihSemua(this.checked)"> Pilih semua</label>
         <span class="hidden-hint" id="hiddenHint"></span><span class="count" id="rowCount"></span>
         <button class="btn ghost" onclick="openRekap()">Rekap</button>
+        <button class="btn ghost" onclick="openUnggah()" title="Masukkan banyak pengeluaran sekaligus dari file Excel">📥 Unggah Excel</button>
         <button class="btn green" onclick="openKegiatan()">+ Kebutuhan</button>
       </span>
     </div>
@@ -629,6 +631,35 @@
 </div>
 
 <!-- ================= POPUP: Isi Actual sekaligus (per dana) ================= -->
+<div class="modal-overlay" id="m-unggah">
+  <div class="modal-box wide ug-box">
+    <h3>Unggah pengeluaran dari Excel</h3>
+    <div class="hint">1. <a href="template-pengeluaran.xlsx" download>Unduh template</a>, isi satu baris per pengeluaran (contoh pengisian ada di tab Petunjuk).<br>
+      2. Pilih filenya di sini. Kolom yang salah bisa langsung dibetulkan di tabel.<br>
+      Baris dengan <b>Actual</b> terisi = pengeluaran yang sudah terjadi, dicatat langsung Selesai.</div>
+    <label>File Excel (.xlsx / .xls / .csv)
+      <input type="file" id="ug-file" accept=".xlsx,.xls,.csv" onchange="bacaUnggah(this)"></label>
+    <div class="scroll" id="ug-tabel" hidden>
+      <table>
+        <thead><tr><th>Item</th><th>Kategori</th><th>Tipe</th><th>Jalur</th><th>PIC</th><th>Estimasi (Rp)</th><th>Actual (Rp)</th><th></th></tr></thead>
+        <tbody id="ug-body"></tbody>
+      </table>
+    </div>
+    <div class="settle-sum" id="ug-ringkas"></div>
+    <label>Status pengajuan (untuk baris tanpa Actual)
+      <select id="ug-status">
+        <option value="Diajukan">Diajukan — langsung ke approver</option>
+        <option value="Draft">Draft — dicek dulu</option>
+        <option value="Siap Ajukan">Siap Ajukan</option>
+      </select></label>
+    <div class="msg" id="ug-msg"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn-cancel" onclick="closeModal('m-unggah')">Tutup</button>
+      <button type="button" class="btn-submit" id="ug-submit" onclick="submitUnggah()" disabled>Simpan</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="m-settle">
   <div class="modal-box wide">
     <h3>Isi Actual sekaligus</h3>
@@ -769,6 +800,7 @@
 <script src="common.js"></script>
 <script src="app.js"></script>
 <script src="tracker.js"></script>
+<script src="massal.js"></script>
 <script src="marketing.js"></script>
 <script src="seeding.js"></script>
 <script>boot();</script>

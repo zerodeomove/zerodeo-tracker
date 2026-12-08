@@ -27,7 +27,7 @@
 // Penanda versi kode. Ubah setiap kali Code.gs diedit; tampil di dashboard (baris "Terakhir ambil data")
 // supaya kelihatan versi mana yang sebenarnya melayani dashboard (beda dengan isi editor kalau
 // belum Deploy -> New version).
-var KODE_VERSI = '2026-11-25 invoice';
+var KODE_VERSI = '2026-12-08 massal';
 
 var HEADER_ROW = 4;
 // BUKAN batas jumlah kegiatan. Ini hanya sampai baris mana template di Sheet disiapkan
@@ -994,6 +994,12 @@ function routePost_(data) {
     if (data.action === 'ubah_invoice') {
       return handleUbahInvoice(data);
     }
+    if (data.action === 'tambah_banyak') {
+      return handleTambahBanyak(data);
+    }
+    if (data.action === 'aksi_massal') {
+      return handleAksiMassal(data);
+    }
     return handleAddKegiatan(data);
   }
 }
@@ -1474,6 +1480,81 @@ function handleCompleteBatch(data) {
 // bisa dipulihkan. Kegiatan berstatus Approved/Ditransfer/Selesai hanya boleh diubah atau
 // dibatalkan oleh approver/admin, karena uangnya sudah diputuskan atau bergerak.
 // ============================================================
+
+// ============================================================
+// MASSAL — unggah banyak kegiatan dari Excel, dan aksi untuk banyak kegiatan sekaligus (centang lalu Approve, dst).
+// Tiap baris tetap lewat handler satuannya, jadi aturan akses dan validasinya persis sama dengan aksi satu per satu.
+// Satu baris gagal tidak membatalkan yang lain; hasil per baris dilaporkan.
+// ============================================================
+var MASSAL_MAKS = 100;
+function hasilHandler_(out) { try { return JSON.parse(out.getContent()); } catch (e) { return { ok: false, error: 'Jawaban server tidak terbaca.' }; } }
+
+// items: [{item, kategori, tipe, jalur, pic, estimasi, deadline, actual?, tanggal_bayar?}], status: Draft | Siap Ajukan | Diajukan.
+// Baris dengan Actual terisi = pengeluaran yang sudah terjadi: dicatat langsung Selesai (seperti "data lama").
+function handleTambahBanyak(data) {
+  var items = Array.isArray(data.items) ? data.items : [];
+  if (!items.length) return jsonResponse({ ok: false, error: 'Tidak ada baris untuk disimpan.' });
+  if (items.length > MASSAL_MAKS) return jsonResponse({ ok: false, error: 'Maksimal ' + MASSAL_MAKS + ' baris sekali unggah.' });
+  var status = data.status || 'Diajukan';
+  if (['Draft', 'Siap Ajukan', 'Diajukan'].indexOf(status) === -1) return jsonResponse({ ok: false, error: 'Status harus Draft, Siap Ajukan, atau Diajukan.' });
+  var hasil = [], rows = [];
+  items.forEach(function (it, i) {
+    it = it && typeof it === 'object' ? it : {};
+    var salah = '';
+    if (!String(it.item || '').trim()) salah = 'Item kosong.';
+    else if (TIPE_LIST.indexOf(it.tipe) === -1) salah = 'Tipe harus Capex atau Opex.';
+    else if (!(Number(it.actual) > 0) && ['Fixed', 'Pengajuan'].indexOf(it.jalur) === -1) salah = 'Jalur harus Fixed atau Pengajuan.';
+    else if (!it.pic || !isKnownPic_(it.pic)) salah = 'PIC tidak dikenali.';
+    else if (!(Number(it.estimasi) > 0) && !(Number(it.actual) > 0)) salah = 'Estimasi harus angka lebih dari 0.';
+    else if (it.deadline && isNaN(new Date(it.deadline).getTime())) salah = 'Deadline tidak valid.';
+    if (salah) { hasil.push({ i: i, ok: false, error: salah }); return; }
+    var d = { item: it.item, kategori: it.kategori, tipe: it.tipe, jalur: it.jalur || 'Pengajuan', pic: it.pic, estimasi: it.estimasi, deadline: it.deadline || '', status: status };
+    if (Number(it.actual) > 0) Object.assign(d, { arsip: true, actual: Number(it.actual), tglTransfer: it.tanggal_bayar || '', jalur: it.jalur || '' });
+    var res = hasilHandler_(handleAddKegiatan(d));
+    hasil.push({ i: i, ok: !!res.ok, error: res.ok ? undefined : res.error, row: res.row });
+    if (res.ok && res.row) rows.push(res.row);
+  });
+  var berhasil = hasil.filter(function (h) { return h.ok; }).length;
+  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, gagal: hasil.length - berhasil, hasil: hasil, rows_baru: rows,
+    error: berhasil ? undefined : 'Tidak ada baris yang tersimpan: ' + ((hasil[0] || {}).error || '') });
+}
+
+// jenis: approve | revisi | tolak (sama dengan update_status) · ajukan (Draft/Siap Ajukan/Revisi -> Diajukan) · batalkan.
+function handleAksiMassal(data) {
+  var rows = Array.isArray(data.rows) ? data.rows.map(Number).filter(function (x, i, a) { return x > HEADER_ROW && a.indexOf(x) === i; }) : [];
+  if (!rows.length) return jsonResponse({ ok: false, error: 'Belum ada kegiatan yang dipilih.' });
+  if (rows.length > MASSAL_MAKS) return jsonResponse({ ok: false, error: 'Maksimal ' + MASSAL_MAKS + ' kegiatan sekali jalan.' });
+  var keputusan = { approve: 'Approved', revisi: 'Revisi', tolak: 'Ditolak' }[data.jenis];
+  if (!keputusan && ['ajukan', 'batalkan'].indexOf(data.jenis) === -1) return jsonResponse({ ok: false, error: 'Aksi massal tidak dikenal.' });
+  if (keputusan) { var dn = checkDecider_(); if (dn) return jsonResponse({ ok: false, error: dn }); }
+  var hasil = rows.map(function (row) {
+    var res;
+    if (keputusan) res = hasilHandler_(handleUpdateStatus({ row: row, status: keputusan }));
+    else if (data.jenis === 'batalkan') res = hasilHandler_(handleCancelKegiatan({ row: row, alasan: data.alasan || 'dibatalkan massal' }));
+    else res = ajukanBaris_(row);
+    return { row: row, ok: !!res.ok, error: res.ok ? undefined : res.error };
+  });
+  var berhasil = hasil.filter(function (h) { return h.ok; }).length;
+  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, gagal: hasil.length - berhasil, hasil: hasil, status: keputusan || (data.jenis === 'ajukan' ? 'Diajukan' : STATUS_BATAL),
+    error: berhasil ? undefined : ((hasil[0] || {}).error || 'Tidak ada yang berubah.') });
+}
+
+function ajukanBaris_(row) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Server sedang sibuk, coba lagi sebentar.' };
+  try {
+    var ld = loadEditableRow_(row);
+    if (ld.error) return { ok: false, error: ld.error };
+    if (['Draft', 'Siap Ajukan', 'Revisi', ''].indexOf(ld.status || '') === -1) return { ok: false, error: 'Statusnya "' + ld.status + '", bukan Draft / Siap Ajukan / Revisi.' };
+    var pe = checkCanEditRow_(ld.sheet.getRange(row, COL.PIC).getValue(), ld.status);
+    if (pe) return { ok: false, error: pe };
+    ld.sheet.getRange(row, COL.STATUS).setValue('Diajukan');
+    appendCatatan_(ld.sheet, row, 'Diajukan dari "' + (ld.status || 'Draft') + '" (' + stampNow_() + ')');
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
 function stampNow_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd-MMM-yy');

@@ -583,3 +583,29 @@ tbody tr { transition: background-color .15s ease; }
 .inv-item { white-space: nowrap; }
 .inv-mini { border: 0; background: none; padding: 0 2px; margin-left: 2px; font-size: 12px; cursor: pointer; opacity: .55; }
 .inv-mini:hover { opacity: 1; }
+
+/* Massal: centang banyak + bar aksi, unggah Excel */
+#tableKegiatan input.pilih { width: 17px; height: 17px; margin: 0 8px 0 0; vertical-align: -3px; accent-color: var(--accent); cursor: pointer; }
+.pilih-semua { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.pilih-semua input { width: 16px; height: 16px; accent-color: var(--accent); }
+.massal-bar { position: fixed; left: 50%; bottom: 16px; transform: translate(-50%, 150%); opacity: 0; z-index: 8900; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: 10px 12px 10px 16px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.18);
+  max-width: calc(100% - 24px); transition: transform .25s cubic-bezier(.2, .8, .2, 1), opacity .2s ease; pointer-events: none; }
+.massal-bar.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.massal-bar .mb-info { font-size: 14px; white-space: nowrap; }
+.massal-bar .mb-aksi { display: flex; flex-wrap: wrap; gap: 6px; }
+.massal-bar .mb-catatan { font-size: 12px; color: var(--text-muted); width: 100%; }
+body.massal-on .wrap { padding-bottom: 120px; }
+body.massal-on .urung-bar { bottom: 90px; }
+.ug-box { max-width: 920px; }
+.ug-box table input[type="text"] { width: 100%; min-width: 160px; font-size: 13px; padding: 5px 7px; }
+.ug-box table select { font-size: 13px; padding: 5px 6px; max-width: 150px; }
+.ug-box table select.kosong { border-color: var(--red); }
+.ug-box .ug-num { width: 110px; font-size: 13px; padding: 5px 7px; }
+.ug-box tr.ug-salah td { background: rgba(220, 60, 60, .06); }
+.ug-box .ug-err { color: var(--red); font-size: 12px; margin-top: 3px; }
+@media (max-width: 600px) {
+  .massal-bar { left: 10px; right: 10px; max-width: none; transform: translateY(150%); }
+  .massal-bar.show { transform: translateY(0); }
+  .massal-bar .mb-aksi .aksi-btn { padding: 8px 12px; font-size: 13px; }
+}

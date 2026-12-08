@@ -598,6 +598,14 @@ function botNative_(a) {
     if (a.actual !== undefined && a.actual !== null) ed.actual = a.actual;
     return Object.assign(ed, foto);
   }
+  // Banyak kegiatan sekaligus (ID dari baca_zerodeo): approve / revisi / tolak / ajukan / batalkan. Aturan sama dengan satu per satu.
+  if (j === 'massal_kegiatan') {
+    var ids = Array.isArray(a.ids) ? a.ids : String(a.ids || '').split(',');
+    var rowsM = [], hilang = [];
+    ids.map(function (x) { return String(x || '').trim(); }).filter(Boolean).forEach(function (x) { var rr = botBarisKegiatan_(x); if (rr) rowsM.push(rr); else hilang.push(x); });
+    if (!rowsM.length) return { error: 'Tidak ada ID kegiatan yang ditemukan' + (hilang.length ? ': ' + hilang.slice(0, 5).join(', ') : '.') };
+    return { action: 'aksi_massal', jenis: a.aksi, rows: rowsM, alasan: a.alasan || '' };
+  }
   if (j === 'ajukan_kegiatan') {
     var st = a.status || 'Diajukan';
     if (['Draft', 'Siap Ajukan', 'Diajukan'].indexOf(st) === -1) return { error: 'Status kegiatan baru harus Draft, Siap Ajukan, atau Diajukan.' };
@@ -666,6 +674,7 @@ function logRowNumbers_(data, res) {
   if (Array.isArray(data.rows)) data.rows.forEach(function (r) { rows.push(Number(r)); });
   if (Array.isArray(data.items)) data.items.forEach(function (it) { if (it && it.row) rows.push(Number(it.row)); });
   if (res && res.row && !rows.length) rows.push(Number(res.row));
+  if (res && Array.isArray(res.rows_baru) && !rows.length) res.rows_baru.forEach(function (r) { rows.push(Number(r)); });
   return rows.filter(function (r) { return r > HEADER_ROW; }).slice(0, 20);
 }
 
@@ -711,6 +720,8 @@ function kabarSesudah_(data, out) {
         if (a === 'mark_transferred') { info.ket = String(res.keterangan || ''); info.nominal = Number(data.nominalTransfer) || 0; info.sebagian = !!res.sebagian; kirim.push({ kabar: 'ditransfer', ke: owners, data: info }); }
       });
     }
+    // Massal: satu pesan ringkas per penerima, bukan satu pesan per kegiatan.
+    if (a === 'tambah_banyak' || a === 'aksi_massal') kirim = kirim.concat(zKabarMassal_(a, data, res, oleh));
     if (a === 'add_seeding' || a === 'putuskan_seeding' || (a === 'update_seeding' && data.status === 'Diajukan')) {
       var b = seed_cari_(res.id || data.id);
       if (b) {
@@ -740,6 +751,30 @@ function kabarSesudah_(data, out) {
     // dari bot (via telegram): langsung dikirim, sekalian antrean yang masih ada.
     if (data.via === 'telegram' || !zKabarAntre_(kirim)) { zKabarKirim_(kirim); zKabarKirimAntre_(); }
   } catch (err) { /* kabar gagal: aksinya tetap jalan */ }
+}
+// tambah_banyak (Diajukan) / aksi_massal ajukan -> yang boleh memutuskan; aksi_massal approve/revisi/tolak -> PIC masing-masing.
+function zKabarMassal_(a, data, res, oleh) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan');
+  var rows = a === 'tambah_banyak' ? (res.rows_baru || []) : (res.hasil || []).filter(function (h) { return h.ok; }).map(function (h) { return h.row; });
+  var keputusan = a === 'aksi_massal' && ['Approved', 'Revisi', 'Ditolak'].indexOf(res.status) !== -1;
+  var perluAcc = (a === 'tambah_banyak' && data.status === 'Diajukan') || (a === 'aksi_massal' && res.status === 'Diajukan');
+  if (!sh || !rows.length || (!keputusan && !perluAcc)) return [];
+  var grup = {};   // penerima -> {items, ke}
+  rows.forEach(function (r) {
+    var v = sh.getRange(r, 1, 1, COL.ID).getValues()[0];
+    if (perluAcc && String(v[COL.STATUS - 1]) !== 'Diajukan') return;   // data lama (langsung Selesai) tidak perlu di-acc
+    var owners = ownerIds_(v[COL.PIC - 1]);
+    var ke = keputusan ? owners : zDeciders_(owners);
+    var kunci = ke.slice().sort().join(',');
+    if (!kunci) return;
+    grup[kunci] = grup[kunci] || { ke: ke, items: [] };
+    grup[kunci].items.push({ judul: String(v[COL.ITEM - 1] || '').slice(0, 80), estimasi: Number(v[COL.ESTIMASI - 1]) || 0 });
+  });
+  return Object.keys(grup).map(function (k) {
+    var g = grup[k];
+    return { kabar: 'massal', ke: g.ke, data: { jenis: 'kegiatan', aksi: keputusan ? res.status : 'Diajukan', oleh: picNama_(oleh), jumlah: g.items.length,
+      total: g.items.reduce(function (x, y) { return x + y.estimasi; }, 0), items: g.items.slice(0, 8), alasan: String(data.alasan || '').slice(0, 200) } };
+  });
 }
 var ZKABAR_KEY = 'zkabar:antre';
 function zKabarAntre_(list) {
