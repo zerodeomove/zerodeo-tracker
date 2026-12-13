@@ -609,3 +609,6 @@ body.massal-on .urung-bar { bottom: 90px; }
   .massal-bar.show { transform: translateY(0); }
   .massal-bar .mb-aksi .aksi-btn { padding: 8px 12px; font-size: 13px; }
 }
+/* Bar aksi massal tampil: gelembung Winwin naik supaya tidak menutupi tombolnya */
+body.massal-on #ww .ww-gel { bottom: 108px !important; transition: bottom .25s ease; }
+@media (max-width: 600px) { body.massal-on #ww .ww-gel { bottom: 172px !important; } }
