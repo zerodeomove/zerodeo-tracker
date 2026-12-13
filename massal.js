@@ -73,6 +73,14 @@ function renderMassalBar() {
   bar.classList.add('show');
 }
 
+// Sekali ketuk dari kartu "Menunggu Approve": semua yang boleh kamu putuskan, dengan Urungkan beberapa detik.
+function approveSemua() {
+  const rows = kegiatanData.filter((r) => r['Status'] === 'Diajukan' && canDecide(r));
+  if (!rows.length) return;
+  terpilih.clear(); rows.forEach((r) => terpilih.add(Number(r['_row'])));
+  jalankanMassal('approve');
+}
+
 // Seperti approve satu per satu: tampilan langsung berubah + Urungkan beberapa detik, baru dikirim ke server.
 let tundaMassal = null;
 function jalankanMassal(jenis) {

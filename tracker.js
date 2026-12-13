@@ -274,7 +274,8 @@ function renderCards() {
   $('menungguCard').innerHTML = menunggu.length === 0
     ? '<div class="card-empty">Tidak ada yang menunggu approve.</div>'
     : `<div class="card-big">${menunggu.length} kegiatan</div>
-       <div class="card-sub">Total estimasi ${fmtRupiah(menungguTotal)}</div>`;
+       <div class="card-sub">Total estimasi ${fmtRupiah(menungguTotal)}</div>` +
+      (typeof approveSemua === 'function' && menunggu.filter(canDecide).length > 1 ? `<button type="button" class="aksi-btn approve" style="margin-top:8px" onclick="approveSemua()">✓ Approve semua (${menunggu.filter(canDecide).length})</button>` : '');
 
   // Sudah Cair, Belum Ada Nota: (nominal transfer) - (actual dari baris yang sama)
   // Dana bulk ikut dihitung: nominal dana = diterima, total Actual kebutuhan tertaut = terpakai.
