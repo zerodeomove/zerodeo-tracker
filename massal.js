@@ -45,10 +45,13 @@ function aksiMassal(rows) {
   const diajukan = rows.filter((r) => r['Status'] === 'Diajukan' && canDecide(r));
   const bisaAjukan = rows.filter((r) => ['Draft', 'Siap Ajukan', 'Revisi'].indexOf(r['Status'] || 'Draft') !== -1 && canEditRow(r));
   const bisaBatal = rows.filter((r) => r['Status'] !== 'Dibatalkan' && canEditRow(r));
+  // tandai ditransfer: yang sudah di-approve (atau jalur Fixed), bukan dari dana, masih ada sisa
+  const bisaTf = rows.filter((r) => !r['Dana'] && tfSisa(r) > 0 && (r['Status'] === 'Approved' || (r['Jalur'] === 'Fixed' && ['Draft', 'Siap Ajukan', 'Diajukan', 'Revisi'].indexOf(r['Status'] || 'Draft') !== -1)));
   return [
     { jenis: 'approve', label: 'Approve', rows: diajukan, kelas: 'approve', status: 'Approved' },
     { jenis: 'revisi', label: 'Revisi', rows: diajukan, kelas: '', status: 'Revisi' },
     { jenis: 'tolak', label: 'Tolak', rows: diajukan, kelas: 'reject', status: 'Ditolak' },
+    { jenis: 'transfer', label: 'Tandai ditransfer', rows: bisaTf, kelas: 'approve', status: 'Ditransfer', sisa: true },
     { jenis: 'ajukan', label: 'Ajukan', rows: bisaAjukan, kelas: 'approve', status: 'Diajukan' },
     { jenis: 'batalkan', label: 'Batalkan', rows: bisaBatal, kelas: 'reject', status: 'Dibatalkan' },
   ].filter((a) => a.rows.length);
@@ -88,14 +91,15 @@ function jalankanMassal(jenis) {
   if (!a) return;
   if (tundaMassal) kirimMassal();   // aksi massal sebelumnya langsung dikirim
   const rows = a.rows.map((r) => Number(r['_row']));
-  const total = a.rows.reduce((s, r) => s + (Number(r['Estimasi (Rp)']) || 0), 0);
+  const total = a.rows.reduce((s, r) => s + (a.sisa ? tfSisa(r) : (Number(r['Estimasi (Rp)']) || 0)), 0);
   const lewat = barisDipilih().length - rows.length;
   const job = {
     label: a.label + ' ' + rows.length + ' kegiatan',
-    payload: { action: 'aksi_massal', jenis: jenis, rows: rows },
+    // transfer: dicatat atas nama yang menekan, tanggal hari ini (bisa dibetulkan per kegiatan lewat Edit)
+    payload: Object.assign({ action: 'aksi_massal', jenis: jenis, rows: rows }, a.sisa ? { picTransaksi: myUid(), tglTransfer: (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })() } : {}),
     rows: rows, restore: null,
-    lokal: () => { const lama = {}; kegiatanData.forEach((x) => { const n = Number(x['_row']); if (rows.indexOf(n) !== -1) { lama[n] = x.Status; x.Status = a.status; } }); return lama; },
-    balik: (lama) => { kegiatanData.forEach((x) => { const n = Number(x['_row']); if (lama && lama[n] !== undefined) x.Status = lama[n]; }); },
+    lokal: () => { const lama = {}; kegiatanData.forEach((x) => { const n = Number(x['_row']); if (rows.indexOf(n) !== -1) { lama[n] = { s: x.Status, t: x['Nominal Transfer (Rp)'] }; x.Status = a.status; if (a.sisa) x['Nominal Transfer (Rp)'] = tfSudah(x) + tfSisa(x); } }); return lama; },
+    balik: (lama) => { kegiatanData.forEach((x) => { const n = Number(x['_row']); if (lama && lama[n] !== undefined) { x.Status = lama[n].s; x['Nominal Transfer (Rp)'] = lama[n].t; } }); },
     sesudah: (json) => {
       const gagal = (json.hasil || []).filter((h) => !h.ok);
       if (!gagal.length) { toast(a.label + ': ' + json.berhasil + ' kegiatan selesai.'); return; }

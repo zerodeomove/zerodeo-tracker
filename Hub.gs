@@ -756,7 +756,7 @@ function kabarSesudah_(data, out) {
 function zKabarMassal_(a, data, res, oleh) {
   var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan');
   var rows = a === 'tambah_banyak' ? (res.rows_baru || []) : (res.hasil || []).filter(function (h) { return h.ok; }).map(function (h) { return h.row; });
-  var keputusan = a === 'aksi_massal' && ['Approved', 'Revisi', 'Ditolak'].indexOf(res.status) !== -1;
+  var keputusan = a === 'aksi_massal' && ['Approved', 'Revisi', 'Ditolak', 'Ditransfer'].indexOf(res.status) !== -1;   // Ditransfer: kabar ke PIC
   var perluAcc = (a === 'tambah_banyak' && data.status === 'Diajukan') || (a === 'aksi_massal' && res.status === 'Diajukan');
   if (!sh || !rows.length || (!keputusan && !perluAcc)) return [];
   var grup = {};   // penerima -> {items, ke}

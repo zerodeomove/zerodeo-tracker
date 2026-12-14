@@ -58,6 +58,23 @@ assert.strictEqual(r.berhasil, 2); assert.strictEqual(statusRow(draft[0]), 'Diba
 r = post({ action: 'aksi_massal', jenis: 'batalkan', rows: [rows[0]] }, 'yanuar', 'anggota');
 assert.strictEqual(r.ok, false); assert.strictEqual(statusRow(rows[0]), 'Approved'); ok('yang sudah di-approve tidak bisa dibatalkan anggota (sama dengan satu per satu)');
 
+// ----- transfer massal
+{
+  const tf = post({ action: 'tambah_banyak', items: [
+    { item: 'Kaos', tipe: 'Opex', jalur: 'Pengajuan', pic: 'yanuar', estimasi: 300000 },
+    { item: 'Topi', tipe: 'Opex', jalur: 'Pengajuan', pic: 'yanuar', estimasi: 200000 },
+    { item: 'Belum acc', tipe: 'Opex', jalur: 'Pengajuan', pic: 'yanuar', estimasi: 100000 }], status: 'Diajukan' }, 'yanuar', 'anggota').rows_baru;
+  post({ action: 'aksi_massal', jenis: 'approve', rows: [tf[0], tf[1]] }, 'lemon', 'approver');
+  post({ action: 'mark_transferred', row: tf[1], nominalTransfer: 50000, picTransaksi: 'lemon', keterangan: 'DP' }, 'lemon', 'approver');
+  kabar.length = 0;
+  r = post({ action: 'aksi_massal', jenis: 'transfer', rows: tf, tglTransfer: '2026-12-10' }, 'ricko', 'approver');
+  assert.strictEqual(r.berhasil, 2, JSON.stringify(r)); assert(/belum di-approve/.test(r.hasil[2].error)); ok('transfer massal: yang Approved dicatat, yang belum di-approve dilewati');
+  const kr = (row) => e.sheets.kegiatan.rows[row - 1];
+  assert.strictEqual(kr(tf[0])[12], 300000); assert.strictEqual(kr(tf[0])[10], 'Ditransfer'); assert.strictEqual(kr(tf[0])[11], 'ricko');
+  assert.strictEqual(kr(tf[1])[12], 200000); assert.strictEqual(kr(tf[1])[10], 'Ditransfer'); ok('transfer massal: nominal = sisa (DP sebelumnya diperhitungkan, jadi pelunasan), PIC transaksi = yang menekan');
+  const km = kabar.filter((k) => k.kabar === 'massal'); assert.strictEqual(km.length, 1); assert.strictEqual(km[0].data.aksi, 'Ditransfer'); assert.deepStrictEqual(km[0].ke, ['yanuar']); ok('transfer massal: PIC dapat satu kabar ringkas');
+}
+
 // ----- bot
 const idB = e.sheets.kegiatan.rows[rowLemon - 1][19];
 r = svc({ action: 'bot_aksi', for_uid: 'ricko', for_peran: 'approver', aksi: { jenis: 'massal_kegiatan', ids: [idB, 'ZZZ-tidak-ada'], aksi: 'tolak', alasan: 'kemahalan' } });

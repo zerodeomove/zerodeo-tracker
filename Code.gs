@@ -27,7 +27,7 @@
 // Penanda versi kode. Ubah setiap kali Code.gs diedit; tampil di dashboard (baris "Terakhir ambil data")
 // supaya kelihatan versi mana yang sebenarnya melayani dashboard (beda dengan isi editor kalau
 // belum Deploy -> New version).
-var KODE_VERSI = '2026-12-08 massal';
+var KODE_VERSI = '2026-12-14 transfer massal';
 
 var HEADER_ROW = 4;
 // BUKAN batas jumlah kegiatan. Ini hanya sampai baris mana template di Sheet disiapkan
@@ -1519,24 +1519,44 @@ function handleTambahBanyak(data) {
     error: berhasil ? undefined : 'Tidak ada baris yang tersimpan: ' + ((hasil[0] || {}).error || '') });
 }
 
-// jenis: approve | revisi | tolak (sama dengan update_status) · ajukan (Draft/Siap Ajukan/Revisi -> Diajukan) · batalkan.
+// jenis: approve | revisi | tolak (sama dengan update_status) · ajukan (Draft/Siap Ajukan/Revisi -> Diajukan) · batalkan
+//        · transfer (yang sudah Approved / jalur Fixed: dicatat lunas sebesar sisanya, lewat handleMarkTransferred).
 function handleAksiMassal(data) {
   var rows = Array.isArray(data.rows) ? data.rows.map(Number).filter(function (x, i, a) { return x > HEADER_ROW && a.indexOf(x) === i; }) : [];
   if (!rows.length) return jsonResponse({ ok: false, error: 'Belum ada kegiatan yang dipilih.' });
   if (rows.length > MASSAL_MAKS) return jsonResponse({ ok: false, error: 'Maksimal ' + MASSAL_MAKS + ' kegiatan sekali jalan.' });
   var keputusan = { approve: 'Approved', revisi: 'Revisi', tolak: 'Ditolak' }[data.jenis];
-  if (!keputusan && ['ajukan', 'batalkan'].indexOf(data.jenis) === -1) return jsonResponse({ ok: false, error: 'Aksi massal tidak dikenal.' });
+  if (!keputusan && ['ajukan', 'batalkan', 'transfer'].indexOf(data.jenis) === -1) return jsonResponse({ ok: false, error: 'Aksi massal tidak dikenal.' });
+  var picTf = '';
+  if (data.jenis === 'transfer') {
+    picTf = normalizePic_(data.picTransaksi || (CURRENT_WHO_ ? CURRENT_WHO_.uid : ''));
+    if (!picTf) return jsonResponse({ ok: false, error: 'PIC Transaksi tidak dikenali.' });
+    if (data.tglTransfer && isNaN(new Date(data.tglTransfer).getTime())) return jsonResponse({ ok: false, error: 'Tanggal transfer tidak valid.' });
+  }
   if (keputusan) { var dn = checkDecider_(); if (dn) return jsonResponse({ ok: false, error: dn }); }
   var hasil = rows.map(function (row) {
     var res;
     if (keputusan) res = hasilHandler_(handleUpdateStatus({ row: row, status: keputusan }));
     else if (data.jenis === 'batalkan') res = hasilHandler_(handleCancelKegiatan({ row: row, alasan: data.alasan || 'dibatalkan massal' }));
+    else if (data.jenis === 'transfer') res = transferBaris_(row, picTf, data.tglTransfer);
     else res = ajukanBaris_(row);
     return { row: row, ok: !!res.ok, error: res.ok ? undefined : res.error };
   });
   var berhasil = hasil.filter(function (h) { return h.ok; }).length;
-  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, gagal: hasil.length - berhasil, hasil: hasil, status: keputusan || (data.jenis === 'ajukan' ? 'Diajukan' : STATUS_BATAL),
+  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, gagal: hasil.length - berhasil, hasil: hasil, status: keputusan || ({ ajukan: 'Diajukan', transfer: 'Ditransfer' }[data.jenis] || STATUS_BATAL),
     error: berhasil ? undefined : ((hasil[0] || {}).error || 'Tidak ada yang berubah.') });
+}
+
+// Transfer massal: hanya yang sudah diputuskan (Approved) atau jalur Fixed; yang belum di-approve tetap lewat tombol satuannya.
+// Nominal = sisa (estimasi − yang sudah ditransfer): Lunas, atau Pelunasan kalau sebelumnya sudah ada DP / termin.
+function transferBaris_(row, picTf, tgl) {
+  var sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan');
+  if (!row || row > lastKegiatanRow_()) return { ok: false, error: 'Baris tidak valid.' };
+  var st = String(sh.getRange(row, COL.STATUS).getValue() || ''), jalur = String(sh.getRange(row, COL.JALUR).getValue() || '');
+  if (st !== 'Approved' && !(jalur === 'Fixed' && ['Draft', 'Siap Ajukan', 'Diajukan', 'Revisi', ''].indexOf(st) !== -1)) return { ok: false, error: 'Statusnya "' + (st || 'Draft') + '", belum di-approve.' };
+  var sudah = Number(sh.getRange(row, COL.NOMINAL_TRANSFER).getValue()) || 0, sisa = (Number(sh.getRange(row, COL.ESTIMASI).getValue()) || 0) - sudah;
+  if (!(sisa > 0)) return { ok: false, error: 'Estimasinya kosong atau sudah lunas ditransfer.' };
+  return hasilHandler_(handleMarkTransferred({ row: row, nominalTransfer: sisa, picTransaksi: picTf, tglTransfer: tgl || '', keterangan: sudah > 0 ? 'Pelunasan' : 'Lunas' }));
 }
 
 function ajukanBaris_(row) {
