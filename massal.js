@@ -52,6 +52,7 @@ function aksiMassal(rows) {
     { jenis: 'revisi', label: 'Revisi', rows: diajukan, kelas: '', status: 'Revisi' },
     { jenis: 'tolak', label: 'Tolak', rows: diajukan, kelas: 'reject', status: 'Ditolak' },
     { jenis: 'transfer', label: 'Tandai ditransfer', rows: bisaTf, kelas: 'approve', status: 'Ditransfer', sisa: true },
+    { jenis: 'selesaikan', label: 'Selesaikan', rows: rows.filter((r) => r['Status'] === 'Ditransfer'), kelas: 'approve', status: 'Selesai' },
     { jenis: 'ajukan', label: 'Ajukan', rows: bisaAjukan, kelas: 'approve', status: 'Diajukan' },
     { jenis: 'batalkan', label: 'Batalkan', rows: bisaBatal, kelas: 'reject', status: 'Dibatalkan' },
   ].filter((a) => a.rows.length);
@@ -89,6 +90,8 @@ let tundaMassal = null;
 function jalankanMassal(jenis) {
   const a = aksiMassal(barisDipilih()).find((x) => x.jenis === jenis);
   if (!a) return;
+  // Selesaikan: isi actual (terisi = nominal transfer) + nota per kegiatan di popup Isi Actual sekaligus
+  if (jenis === 'selesaikan') { openSettle('', a.rows.map((r) => Number(r['_row']))); return; }
   if (tundaMassal) kirimMassal();   // aksi massal sebelumnya langsung dikirim
   const rows = a.rows.map((r) => Number(r['_row']));
   const total = a.rows.reduce((s, r) => s + (a.sisa ? tfSisa(r) : (Number(r['Estimasi (Rp)']) || 0)), 0);

@@ -522,7 +522,8 @@
 <!-- ================= POPUP: Lengkapi kegiatan ================= -->
 <div class="modal-overlay" id="m-complete">
   <div class="modal-box">
-    <h3>Lengkapi kegiatan</h3>
+    <h3>Selesaikan kegiatan</h3>
+    <div class="hint" style="margin:-4px 0 8px">Uangnya sudah ditransfer. Isi berapa yang benar-benar terpakai (sudah terisi sama dengan transfer, ubah kalau ada kembalian / kurang) dan nota kalau ada. Setelah disimpan, statusnya Selesai.</div>
     <div class="msg" id="c-status"></div>
     <div class="info" id="c-info" style="display:none">
       <div class="info-row"><span class="k">Item Kegiatan</span><span class="v" id="c-i-item"></span></div>
@@ -531,7 +532,7 @@
       <div class="info-row"><span class="k">Nominal Transfer</span><span class="v" id="c-i-transfer"></span></div>
     </div>
     <form id="completeForm" style="display:none" novalidate>
-      <label>Actual (Rp)
+      <label>Actual / terpakai (Rp)
         <input type="number" id="c-actual" placeholder="0" min="0" step="1" inputmode="numeric">
         <span class="field-error" id="err-c-actual">Isi angka lebih dari 0.</span></label>
 

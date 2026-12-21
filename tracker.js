@@ -399,7 +399,7 @@ function renderTable() {
         : `<span class="pending-note">${!myRole() ? 'masuk lewat Hub untuk approve' : isOwnRow(r) ? 'menunggu approver lain' : 'menunggu approver'}</span>`;
       if (!r['Dana']) aksi += ` <button class="aksi-btn" onclick="openTransferModal(${rowNo})" title="Uangnya sudah ditransfer duluan? Catat di sini, dianggap acc">Sudah ditransfer?</button>`;
     } else if (r['Status'] === 'Ditransfer') {
-      aksi = `<button class="aksi-btn approve" onclick="openComplete(${rowNo})">Lengkapi</button>`;
+      aksi = `<button class="aksi-btn approve" onclick="openComplete(${rowNo})" title="Isi yang benar-benar terpakai + nota, status jadi Selesai">Selesaikan</button>`;
     } else if (r['Status'] !== 'Selesai' && r['Status'] !== 'Dibatalkan' && r['Status'] !== 'Ditolak' && !r['Dana'] && (r['Jalur'] === 'Fixed' || r['Status'] === 'Approved')) {
       aksi = `<button class="aksi-btn approve" onclick="openTransferModal(${rowNo})">Catat transfer</button>` +
         (!tfSebagian(r) ? bayarDanaBtn(rowNo) : '');
@@ -686,7 +686,10 @@ async function submitUrgentBulk() {
 // ---------- isi Actual SEKALIGUS untuk kebutuhan dari satu dana ----------
 let settleDana = null;
 
+// Isi Actual sekaligus: per dana (kartu dana) atau kegiatan yang dicentang (settlePilih = Set nomor baris).
+let settlePilih = null;
 function settleItems() {
+  if (settlePilih) return kegiatanData.filter((r) => settlePilih.has(Number(r['_row'])) && r['Status'] === 'Ditransfer');
   return kegiatanData.filter((r) => r['Dana'] === settleDana && r['Status'] === 'Ditransfer');
 }
 
@@ -725,8 +728,9 @@ function clearSettlePhoto(rowNo) {
   updateSettleSum();
 }
 
-function openSettle(nama) {
+function openSettle(nama, pilihan) {
   settleDana = nama;
+  settlePilih = pilihan ? new Set(pilihan) : null;
   settlePhotos = {};
   setMsg($('st-msg'), '', '');
   $('st-err').classList.remove('show');
@@ -742,13 +746,15 @@ function renderSettle() {
     keep[tr.dataset.row] = { a: tr.querySelector('.settle-in').value, n: tr.querySelector('.settle-nota').value };
   });
   const items = settleItems();
-  $('st-sub').textContent = 'Dana: ' + settleDana + ' · ' + items.length + ' kebutuhan menunggu Actual. Kosongkan baris yang belum dibelanjakan, atau yang mau di-Lengkapi sendiri dengan foto nota.';
+  $('st-sub').textContent = settlePilih
+    ? items.length + ' kegiatan sudah ditransfer. Actual sudah terisi sama dengan transfer: ubah kalau ada kembalian / kurang, kosongkan yang belum dibelanjakan.'
+    : 'Dana: ' + settleDana + ' · ' + items.length + ' kebutuhan menunggu Actual. Kosongkan baris yang belum dibelanjakan, atau yang mau di-Selesaikan sendiri dengan foto nota.';
   if (!items.length) {
     $('settleBody').innerHTML = '<tr><td colspan="5" class="empty">Semua kebutuhan dari dana ini sudah selesai.</td></tr>';
   } else {
     $('settleBody').innerHTML = items.map((r) => {
       const rowNo = Number(r['_row']);
-      const k = keep[rowNo] || { a: '', n: '' };
+      const k = keep[rowNo] || { a: settlePilih ? String(tfSudah(r) || '') : '', n: '' };
       return `<tr data-row="${rowNo}">
         <td class="item">${zEsc(r['Item Kegiatan'] || '-')}</td>
         <td class="num">${fmtRupiah(r['Estimasi (Rp)'])}</td>
@@ -1268,6 +1274,9 @@ function openComplete(row) {
       $('c-close-row').style.display = 'flex';
     } else {
       $('completeForm').style.display = 'flex';
+      // umumnya yang terpakai = yang ditransfer: langsung terisi, tinggal disimpan (ubah kalau ada kembalian / kurang)
+      const tf = Number(item['Nominal Transfer (Rp)']) || Number(item['Estimasi (Rp)']) || 0;
+      if (tf > 0) $('c-actual').value = tf;
     }
   }
   openModal('m-complete');
