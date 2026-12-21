@@ -34,7 +34,22 @@
   }
 
   // Layar "Masuk lewat Hub" menutupi halaman. Tidak ada kolom isian: login dilakukan di Hub.
+  // Token app dari Hub berlaku 12 jam, sesi Hub 30 hari. Kalau token habis / belum ada, mampir otomatis ke Hub
+  // (?buka=zerodeo) untuk mengambil token baru lalu kembali ke halaman ini. Hanya sekali per menit, supaya
+  // kalau memang belum login di Hub tidak berputar-putar: saat itu baru layar "Masuk lewat Hub" ditampilkan.
+  function ambilTokenBaru() {
+    try {
+      const k = 'zerodeo_auto_hub', lalu = Number(sessionStorage.getItem(k) || 0);
+      if (Date.now() - lalu < 60000) return false;
+      sessionStorage.setItem(k, String(Date.now()));
+    } catch (e) { return false; }
+    const ke = (location.pathname.replace(/^\/+/, '') + location.search).slice(0, 300);
+    location.replace(HUB_URL + '/?buka=zerodeo' + (ke ? '&ke=' + encodeURIComponent(ke) : ''));
+    return true;
+  }
+
   function showLoginHub(msg) {
+    if (ambilTokenBaru()) return;
     if (document.getElementById('hubGate')) { document.getElementById('hubGateMsg').textContent = msg; return; }
     const wrap = document.createElement('div');
     wrap.id = 'hubGate';
