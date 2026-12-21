@@ -971,14 +971,17 @@ function syncKegiatanForm() {
   const arsip = backendBaru && $('k-arsip').checked;
   const dana = chosenDana();
   $('k-arsip-box').style.display = arsip ? 'flex' : 'none';
+  document.querySelectorAll('#k-mode button').forEach((b) => b.classList.toggle('on', (b.dataset.m === '1') === arsip));
   $('k-status-wrap').style.display = (arsip || dana) ? 'none' : '';
-  $('k-jalur-wrap').style.display = dana ? 'none' : '';
+  $('k-jalur-wrap').style.display = arsip || dana ? 'none' : '';   // sudah dibayar: jalur tidak relevan
   $('k-nominal-wrap').style.display = dana ? 'none' : '';
   $('k-est-opt').style.display = arsip ? 'inline' : 'none';
   $('k-inv-wrap').style.display = backendInvoice && !arsip ? '' : 'none';   // data lama: yang dicatat nota, bukan invoice
   updateDanaHint();
 }
 $('k-arsip').addEventListener('change', syncKegiatanForm);
+// Pilihan atas form: Pengajuan (alur biasa) atau Sudah dibayar (dulu "Data lama": langsung Selesai)
+function pilihModeK(sudah) { $('k-arsip').checked = !!sudah; syncKegiatanForm(); }
 $('k-dana').addEventListener('change', syncKegiatanForm);
 $('k-estimasi').addEventListener('input', updateDanaHint);
 $('k-actual').addEventListener('input', updateDanaHint);
@@ -992,7 +995,7 @@ function openKegiatan() {
   // PIC bawaan = kamu sendiri (kalau kamu ada di daftar tim)
   const me = myUid();
   if (me && TIM.some((t) => t.id === me)) $('k-pic').value = me;
-  $('k-arsip').closest('label').style.display = backendBaru ? '' : 'none';
+  $('k-mode').style.display = backendBaru ? '' : 'none';
   photos.k = null;
   showPhoto('k');
   setInvoiceK(null);
@@ -1013,7 +1016,7 @@ function validateKegiatan() {
   need('item', !$('k-item').value.trim());
   need('kategori', !chosenKategori());
   need('tipe', !$('k-tipe').value);
-  need('jalur', !chosenDana() && !$('k-jalur').value);
+  need('jalur', !arsip && !chosenDana() && !$('k-jalur').value);   // sudah dibayar: jalur tidak relevan
   need('pic', !$('k-pic').value);
   const est = $('k-estimasi').value;
   if (arsip) {
@@ -1086,7 +1089,7 @@ $('kegiatanForm').addEventListener('submit', (e) => {
   const snap = snapshotForm($('kegiatanForm'));
   const photoK = arsip ? photos.k : null;
   enqueueSave({
-    label: payload.item + (arsip ? ' (data lama)' : '') + (photoK ? ' (+ foto nota)' : '') + (invK ? ' (+ invoice)' : '') + (dana ? ' — dari dana "' + dana + '"' : ''),
+    label: payload.item + (arsip ? ' (sudah dibayar)' : '') + (photoK ? ' (+ foto nota)' : '') + (invK ? ' (+ invoice)' : '') + (dana ? ' — dari dana "' + dana + '"' : ''),
     payload: payload, rows: [], expectNota: !!photoK,
     restore: () => { openKegiatan(); restoreForm(snap); photos.k = photoK; showPhoto('k'); setInvoiceK(invK); syncKegiatanForm(); }
   });
@@ -1734,7 +1737,7 @@ async function downloadRekap() {
       ['Selisih (actual − estimasi, kegiatan yang sudah ada actual)', t.sel],
       ['Selesai tanpa nota', t.tanpaNota],
       [],
-      ['Catatan: kegiatan Dibatalkan tidak dihitung. Tanggal = Tanggal Dicatat (data lama = tanggal bayar).']
+      ['Catatan: kegiatan Dibatalkan tidak dihitung. Tanggal = Tanggal Dicatat (sudah dibayar = tanggal bayar).']
     ], [1], [48, 22]), 'Ringkasan');
 
     const bulan = rekapGroup(rows, monthKey).sort((a, b) => a.key.localeCompare(b.key));

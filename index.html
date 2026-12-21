@@ -266,9 +266,11 @@
   <div class="modal-box">
     <h3>Kebutuhan baru</h3>
     <form id="kegiatanForm" novalidate>
-      <label class="check">
-        <input type="checkbox" id="k-arsip">
-        <span><b>Data lama</b> — kegiatan ini sudah selesai sebelum dashboard dipakai</span></label>
+      <div class="mode-tambah" id="k-mode" role="group" aria-label="Jenis catatan">
+        <input type="checkbox" id="k-arsip" hidden>
+        <button type="button" data-m="0" class="on" onclick="pilihModeK(false)">Pengajuan<small>perlu approve</small></button>
+        <button type="button" data-m="1" onclick="pilihModeK(true)">Sudah dibayar<small>langsung Selesai</small></button>
+      </div>
 
       <label>Item kegiatan
         <input type="text" id="k-item" placeholder="Contoh: sewa rak display Malang">
@@ -316,8 +318,8 @@
         <span class="hint" id="k-inv-info"></span></label>
 
       <div class="stack" id="k-arsip-box" style="display:none">
-        <div class="hint">Dicatat langsung berstatus <b>Selesai</b>. Yang wajib hanya Actual.</div>
-        <label>Actual (Rp)
+        <div class="hint">Uangnya sudah keluar: langsung tercatat <b>Selesai</b>, tanpa approve dan transfer. Yang wajib hanya yang dibayar (Actual).</div>
+        <label>Yang dibayar / Actual (Rp)
           <input type="number" id="k-actual" placeholder="0" min="0" step="1" inputmode="numeric">
           <span class="field-error" id="err-k-actual">Isi angka lebih dari 0.</span></label>
         <label id="k-nominal-wrap">Nominal transfer (Rp) <span class="opt">— opsional, kalau kosong sama dengan Actual</span>
@@ -464,7 +466,7 @@
         <div class="scroll"><table><thead><tr><th>Dana</th><th>Kegiatan</th><th>Estimasi</th><th>Actual</th></tr></thead><tbody id="rk-dana"></tbody></table></div>
       </div>
     </div>
-    <div class="hint">Kegiatan Dibatalkan tidak dihitung. Periode menurut tanggal dicatat (data lama = tanggal bayar). File Excel berisi lembar Ringkasan, Per Bulan, Per Kategori, Per Dana, dan Detail (dengan link nota).</div>
+    <div class="hint">Kegiatan Dibatalkan tidak dihitung. Periode menurut tanggal dicatat (sudah dibayar = tanggal bayar). File Excel berisi lembar Ringkasan, Per Bulan, Per Kategori, Per Dana, dan Detail (dengan link nota).</div>
     <div class="msg" id="rk-msg"></div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeModal('m-rekap')">Tutup</button>
