@@ -797,8 +797,21 @@ function zKabarKirimAntre_() {
       if (list.length) c.remove(ZKABAR_KEY);
     } finally { lock.releaseLock(); }
   }
+  list = zKabarGabung_(list);
   zKabarKirim_(list);
   return { ok: true, terkirim: list.length };
+}
+// Unggah banyak dikirim web per 10 baris: kabar "massal" yang sama (penerima, aksi, pelaku) digabung lagi jadi satu pesan.
+function zKabarGabung_(list) {
+  var out = [], per = {};
+  list.forEach(function (k) {
+    if (k.kabar !== 'massal') { out.push(k); return; }
+    var kunci = [k.ke.slice().sort().join(','), k.data.aksi, k.data.oleh, k.data.alasan].join('|'), a = per[kunci];
+    if (!a) { per[kunci] = k; out.push(k); return; }
+    a.data.jumlah += k.data.jumlah; a.data.total += k.data.total;
+    a.data.items = a.data.items.concat(k.data.items).slice(0, 8);
+  });
+  return out;
 }
 function zKabarKirim_(list) {
   var url = PropertiesService.getScriptProperties().getProperty('HUB_URL');

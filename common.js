@@ -48,8 +48,31 @@
     return true;
   }
 
-  function showLoginHub(msg) {
-    if (ambilTokenBaru()) return;
+  // Ada isian yang belum tersimpan (popup terbuka / simpanan berjalan)? Diisi app.js. Selama ada, halaman TIDAK dipindah.
+  function adaIsian() { try { return typeof window.zAdaIsian === 'function' && !!window.zAdaIsian(); } catch (e) { return false; } }
+
+  // Sesi habis saat ada isian: tetap di halaman ini. Hub dibuka di tab baru; token barunya masuk ke penyimpanan yang sama,
+  // jadi layar ini menutup sendiri dan simpanan yang gagal dikirim ulang (app.js, event "zerodeo:sesi-baru").
+  function showSesiHabis() {
+    if (document.getElementById('hubGate')) return;
+    showLoginHub('Sesimu habis, tapi isianmu masih aman di halaman ini. Ketuk Perbarui sesi, tunggu Zerodeo terbuka di tab baru, lalu kembali ke sini.', true);
+    const a = document.getElementById('hubGateLink');
+    a.href = HUB_URL + '/?buka=zerodeo'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Perbarui sesi';
+    const t = document.createElement('button');
+    t.type = 'button'; t.id = 'hubGateTutup'; t.textContent = 'Kembali ke isian';
+    t.style.cssText = 'margin-left:8px;border:0;background:none;color:#2f6f5e;font:inherit;font-size:14px;padding:10px 6px;cursor:pointer';
+    t.onclick = tutupGate;
+    a.after(t);
+  }
+  function tutupGate() { const g = document.getElementById('hubGate'); if (g) g.remove(); }
+  window.addEventListener('storage', (e) => {
+    if (e.key !== TOKEN_KEY || !e.newValue || !claims()) return;
+    tutupGate();
+    window.dispatchEvent(new Event('zerodeo:sesi-baru'));
+  });
+
+  function showLoginHub(msg, tetap) {
+    if (!tetap && !adaIsian() && ambilTokenBaru()) return;
     if (document.getElementById('hubGate')) { document.getElementById('hubGateMsg').textContent = msg; return; }
     const wrap = document.createElement('div');
     wrap.id = 'hubGate';
@@ -69,8 +92,13 @@
     const token = lsGet(TOKEN_KEY);
     const legacy = lsGet(LEGACY_KEY);
     const headers = {};
+    const HABIS = 'Sesi habis. Perbarui sesi lewat Hub, lalu coba lagi.';
+    // Memuat data dengan token yang sisa < 1 jam: perbarui sekarang, supaya tidak habis di tengah mengisi.
+    const c = method === 'GET' && token ? claims() : null;
+    if (c && c.exp * 1000 - Date.now() < 3600000 && !adaIsian() && ambilTokenBaru()) throw new Error('Masuk lewat Hub dulu.');
     if (token) headers['x-hub-token'] = token;
     else if (legacy) headers['x-team-code'] = legacy;   // transisi: yang sudah pernah memasukkan kode masih bisa jalan, tanpa identitas
+    else if (body) { showSesiHabis(); throw new Error(HABIS); }
     else { showLoginHub('Buka Zerodeo dari Hub supaya kami tahu siapa kamu. Login cukup sekali di Hub.'); throw new Error('Masuk lewat Hub dulu.'); }
 
     const opts = { method: method, headers: headers };
@@ -78,7 +106,9 @@
     if (body) { headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
     const res = await fetch(API + (query || ''), opts);
     if (res.status === 401) {
-      if (token) lsDel(TOKEN_KEY); else lsDel(LEGACY_KEY);
+      // jangan hapus token yang baru saja diperbarui tab lain
+      if (!token) lsDel(LEGACY_KEY); else if (lsGet(TOKEN_KEY) === token) lsDel(TOKEN_KEY);
+      if (body) { showSesiHabis(); throw new Error(HABIS); }
       lsDel(CACHE_KEY);
       showLoginHub(token ? 'Sesimu dari Hub sudah habis. Buka lagi dari Hub (cukup klik kartu Zerodeo).' : 'Masuk lewat Hub dulu, ya.');
       throw new Error('Masuk lewat Hub dulu.');

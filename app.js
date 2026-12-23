@@ -88,7 +88,7 @@ function isDecider() { const r = myRole(); return r === 'approver' || r === 'adm
 function isOwnRow(r) { const me = myUid(); return !!me && String(r['PIC'] || '').split(',').some((p) => picKey(p).toLowerCase() === me); }
 const TIPE_LIST = ['Capex', 'Opex'];
 // Harus sama dengan KODE_VERSI di Code.gs. Kalau Apps Script yang melayani berbeda, muncul peringatan.
-const EXPECTED_VERSI = '2026-12-14 transfer massal';
+const EXPECTED_VERSI = '2026-12-23 unggah aman';
 
 function fmtRupiah(n) {
   if (n === null || n === undefined || n === '' || isNaN(n)) return '-';
@@ -233,7 +233,7 @@ async function runSaveQueue() {
   // satu kali muat ulang setelah antrean habis
   const done = saveJobs.filter((j) => j.state === 'ok' && !j.reloaded);
   // kabar Telegram (pengajuan / keputusan / transfer) dikirim server di belakang; tidak ditunggu, gagal pun tidak apa-apa
-  if (done.some((j) => !j.payload.action || ['update_status', 'mark_transferred', 'add_seeding', 'putuskan_seeding', 'update_seeding', 'add_strategi', 'update_strategi', 'update_strategi_status', 'update_strategi_tanggal'].indexOf(j.payload.action) !== -1)) {
+  if (done.some((j) => !j.payload.action || ['update_status', 'mark_transferred', 'aksi_massal', 'add_seeding', 'putuskan_seeding', 'update_seeding', 'add_strategi', 'update_strategi', 'update_strategi_status', 'update_strategi_tanggal'].indexOf(j.payload.action) !== -1)) {
     zApi.post({ action: 'kirim_kabar' }).catch(() => {});
   }
   if (done.length) {
@@ -299,6 +299,16 @@ function renderSaveBar() {
       `<button class="sb-x" title="Buang" onclick="dismissSave(${j.id})">×</button></div>`;
   }).join('');
 }
+
+// Dipakai common.js: selama ada isian / simpanan yang belum beres, halaman tidak boleh dipindah ke Hub otomatis.
+window.zAdaIsian = () => !!document.querySelector('.modal-overlay.show') || saveJobs.some((j) => j.state !== 'ok') ||
+  (typeof tundaKeputusan !== 'undefined' && Object.keys(tundaKeputusan).length > 0) || (typeof tundaMassal !== 'undefined' && !!tundaMassal);
+// Sesi diperbarui di tab lain: simpanan yang gagal karena sesi habis dikirim ulang sendiri.
+window.addEventListener('zerodeo:sesi-baru', () => {
+  const ulang = saveJobs.filter((j) => j.state === 'err' && /^Gagal kirim: Sesi habis/.test(j.error));
+  ulang.forEach((j) => retrySave(j.id));
+  toast(ulang.length ? 'Sesi diperbarui, menyimpan ulang…' : 'Sesi diperbarui, silakan lanjut.');
+});
 
 window.addEventListener('beforeunload', (e) => {
   if (saveJobs.some((j) => j.state !== 'ok')) { e.preventDefault(); e.returnValue = ''; }

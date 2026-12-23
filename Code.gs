@@ -27,7 +27,7 @@
 // Penanda versi kode. Ubah setiap kali Code.gs diedit; tampil di dashboard (baris "Terakhir ambil data")
 // supaya kelihatan versi mana yang sebenarnya melayani dashboard (beda dengan isi editor kalau
 // belum Deploy -> New version).
-var KODE_VERSI = '2026-12-14 transfer massal';
+var KODE_VERSI = '2026-12-23 unggah aman';
 
 var HEADER_ROW = 4;
 // BUKAN batas jumlah kegiatan. Ini hanya sampai baris mana template di Sheet disiapkan
@@ -1489,6 +1489,29 @@ function handleCompleteBatch(data) {
 var MASSAL_MAKS = 100;
 function hasilHandler_(out) { try { return JSON.parse(out.getContent()); } catch (e) { return { ok: false, error: 'Jawaban server tidak terbaca.' }; } }
 
+// Unggahan yang diulang (koneksi putus, tombol ditekan lagi) tidak boleh dobel: tiap baris punya kunci dari isinya + pengunggah +
+// "ke" (urutan kembaran di file yang sama). Kunci diingat 6 jam; kalau kegiatannya masih ada (tidak Dibatalkan), baris itu dilewati.
+function kunciUnggah_(it) {
+  var isi = [CURRENT_WHO_ ? CURRENT_WHO_.uid : '', it.item, it.kategori, it.tipe, it.jalur, it.pic, it.estimasi, it.deadline, it.actual, it.tanggal_bayar, Number(it.ke) || 1]
+    .map(function (x) { return String(x === null || x === undefined ? '' : x).trim(); }).join('|');
+  return 'unggah:' + Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(isi, 'baris-unggah')).slice(0, 44);
+}
+// {row} = sudah pernah tersimpan · {tunggu} = sedang disimpan permintaan lain · null = boleh disimpan (sudah dipesan)
+function pesanUnggah_(kunci) {
+  var cache = CacheService.getScriptCache(), lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { tunggu: true };
+  try {
+    var v = cache.get(kunci);
+    if (v === 'proses') return { tunggu: true };
+    if (v) {
+      var row = botBarisKegiatan_(v);
+      if (row && String(SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan').getRange(row, COL.STATUS).getValue()) !== STATUS_BATAL) return { row: row };
+    }
+    cache.put(kunci, 'proses', 300);
+    return null;
+  } finally { lock.releaseLock(); }
+}
+
 // items: [{item, kategori, tipe, jalur, pic, estimasi, deadline, actual?, tanggal_bayar?}], status: Draft | Siap Ajukan | Diajukan.
 // Baris dengan Actual terisi = pengeluaran yang sudah terjadi: dicatat langsung Selesai (seperti "data lama").
 function handleTambahBanyak(data) {
@@ -1510,12 +1533,18 @@ function handleTambahBanyak(data) {
     if (salah) { hasil.push({ i: i, ok: false, error: salah }); return; }
     var d = { item: it.item, kategori: it.kategori, tipe: it.tipe, jalur: it.jalur || 'Pengajuan', pic: it.pic, estimasi: it.estimasi, deadline: it.deadline || '', status: status };
     if (Number(it.actual) > 0) Object.assign(d, { arsip: true, actual: Number(it.actual), tglTransfer: it.tanggal_bayar || '', jalur: it.jalur || '' });
-    var res = hasilHandler_(handleAddKegiatan(d));
+    var cache = CacheService.getScriptCache(), kunci = kunciUnggah_(it), lama = pesanUnggah_(kunci);
+    if (lama && lama.row) { hasil.push({ i: i, ok: true, sudah: true, row: lama.row }); return; }
+    if (lama) { hasil.push({ i: i, ok: false, error: 'Masih diproses dari unggahan sebelumnya. Tunggu sebentar lalu Simpan lagi.' }); return; }
+    var res;
+    try { res = hasilHandler_(handleAddKegiatan(d)); } catch (e) { cache.remove(kunci); throw e; }
+    if (res.ok && res.row) cache.put(kunci, String(SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan').getRange(res.row, COL.ID).getValue()), 21600);
+    else cache.remove(kunci);
     hasil.push({ i: i, ok: !!res.ok, error: res.ok ? undefined : res.error, row: res.row });
     if (res.ok && res.row) rows.push(res.row);
   });
   var berhasil = hasil.filter(function (h) { return h.ok; }).length;
-  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, gagal: hasil.length - berhasil, hasil: hasil, rows_baru: rows,
+  return jsonResponse({ ok: berhasil > 0, berhasil: berhasil, sudah: berhasil - rows.length, gagal: hasil.length - berhasil, hasil: hasil, rows_baru: rows,
     error: berhasil ? undefined : 'Tidak ada baris yang tersimpan: ' + ((hasil[0] || {}).error || '') });
 }
 

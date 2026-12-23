@@ -207,6 +207,7 @@ function ugPic(v) {
 async function bacaUnggah(input) {
   const f = input.files && input.files[0];
   if (!f) return;
+  ugKe = {};
   setMsg($('ug-msg'), 'Membaca file…', '');
   try {
     await loadXlsx();
@@ -294,30 +295,43 @@ function renderUnggah() {
   btn.textContent = unggahBaris.length ? 'Simpan ' + unggahBaris.length + ' kegiatan' : 'Simpan';
 }
 
+// Disimpan per 10 baris supaya tidak kehabisan waktu. "ke" = urutan baris kembar (isi persis sama) di file ini; dengan itu server
+// mengenali baris yang sudah masuk, jadi menekan Simpan lagi setelah koneksi putus tidak membuat dobel.
+const UG_POTONG = 10;
+let ugKe = {};
+function ugIsi(b) {
+  const x = { item: b.item, kategori: b.kategori, tipe: b.tipe, jalur: b.jalur, pic: b.pic, estimasi: b.estimasi || '', deadline: b.deadline || '', actual: b.actual || '', tanggal_bayar: b.tanggal_bayar || '' };
+  const sig = JSON.stringify(x);
+  if (b._sig !== sig) { b._sig = sig; b._ke = ugKe[sig] = (ugKe[sig] || 0) + 1; }
+  return Object.assign(x, { ke: b._ke });
+}
 async function submitUnggah() {
   if (!unggahBaris.length || unggahBaris.some((b) => ugMasalah(b).length)) return;
-  const btn = $('ug-submit');
+  const btn = $('ug-submit'), status = $('ug-status').value, semua = unggahBaris.slice(), gagal = [];
+  semua.forEach(ugIsi);
   btn.disabled = true; btn.textContent = 'Menyimpan…';
-  setMsg($('ug-msg'), 'Menyimpan ' + unggahBaris.length + ' kegiatan…', '');
-  const items = unggahBaris.map((b) => ({ item: b.item, kategori: b.kategori, tipe: b.tipe, jalur: b.jalur, pic: b.pic, estimasi: b.estimasi || '',
-    deadline: b.deadline || '', actual: b.actual || '', tanggal_bayar: b.tanggal_bayar || '' }));
-  try {
-    const json = await zApi.post({ action: 'tambah_banyak', items: items, status: $('ug-status').value });
-    const hasil = json.hasil || [];
-    if (!hasil.length) throw new Error(json.error || 'Gagal menyimpan.');
-    const sisa = hasil.filter((h) => !h.ok).map((h) => Object.assign({}, unggahBaris[h.i], { gagal: h.error }));
-    if (!sisa.length) {
-      closeModal('m-unggah');
-      toast(json.berhasil + ' kegiatan tersimpan.');
-    } else {
-      // yang gagal tetap di pratinjau supaya bisa dibetulkan lalu disimpan lagi
-      unggahBaris = sisa;
-      renderUnggah();
-      setMsg($('ug-msg'), json.berhasil + ' tersimpan. ' + sisa.length + ' gagal: ' + sisa.slice(0, 3).map((b) => b.item + ' (' + b.gagal + ')').join('; '), 'err');
-    }
-    if (json.berhasil) load(true);
-  } catch (e) {
-    setMsg($('ug-msg'), 'Gagal: ' + (e.message || e), 'err');
-    renderUnggah();
+  let masuk = 0, sudah = 0, putus = '', i = 0;
+  for (; i < semua.length; i += UG_POTONG) {
+    const bagian = semua.slice(i, i + UG_POTONG);
+    setMsg($('ug-msg'), 'Menyimpan ' + Math.min(i + bagian.length, semua.length) + ' dari ' + semua.length + '… jangan tutup dulu.', '');
+    try {
+      const json = await zApi.post({ action: 'tambah_banyak', items: bagian.map(ugIsi), status: status });
+      if (!json.hasil || !json.hasil.length) throw new Error(json.error || 'Gagal menyimpan.');
+      json.hasil.forEach((h) => { if (!h.ok) gagal.push(Object.assign(bagian[h.i], { gagal: h.error })); else if (h.sudah) sudah++; else masuk++; });
+    } catch (e) { putus = /failed to fetch|load failed|network/i.test(e.message || '') ? 'koneksi terputus.' : String(e.message || e).replace(/\.?$/, '.'); break; }
   }
+  const sisa = gagal.concat(putus ? semua.slice(i) : []);
+  const ringkas = masuk + ' kegiatan tersimpan' + (sudah ? ', ' + sudah + ' dilewati karena sudah pernah masuk' : '') + '.';
+  if (!sisa.length) {
+    unggahBaris = [];
+    closeModal('m-unggah');
+    toast(ringkas);
+  } else {
+    // yang belum masuk tetap di pratinjau supaya bisa dibetulkan / disimpan lagi
+    unggahBaris = sisa;
+    renderUnggah();
+    setMsg($('ug-msg'), ringkas + (putus ? ' Berhenti di tengah: ' + putus + ' Tekan Simpan lagi untuk ' + sisa.length + ' sisanya, yang sudah masuk tidak akan dobel.'
+      : ' ' + sisa.length + ' gagal: ' + sisa.slice(0, 3).map((b) => b.item + ' (' + b.gagal + ')').join('; ')), 'err');
+  }
+  if (masuk) { zApi.post({ action: 'kirim_kabar' }).catch(() => {}); load(true); }
 }

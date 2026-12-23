@@ -49,7 +49,7 @@ assert.strictEqual(r.ok, true, r.error); assert.strictEqual(r.berhasil, 2); asse
 assert.strictEqual(statusRow(rows[0]), 'Approved'); assert.strictEqual(statusRow(rowLemon), 'Diajukan'); assert(/sendiri/.test(r.hasil[2].error)); ok('approve massal: milik sendiri & yang bukan Diajukan dilewati, sisanya di-approve');
 const kd = kabar.filter((k) => k.kabar === 'massal'); assert.strictEqual(kd.length, 1); assert.deepStrictEqual(kd[0].ke, ['yanuar']); assert.strictEqual(kd[0].data.aksi, 'Approved'); assert.strictEqual(kd[0].data.jumlah, 2); ok('approve massal: PIC dapat satu kabar ringkas');
 // draft -> ajukan massal, lalu batalkan massal
-const draft = post({ action: 'tambah_banyak', items: [items[0], items[1]], status: 'Draft' }, 'yanuar', 'anggota').rows_baru;
+const draft = post({ action: 'tambah_banyak', items: [Object.assign({ ke: 9 }, items[0]), Object.assign({ ke: 9 }, items[1])], status: 'Draft' }, 'yanuar', 'anggota').rows_baru;
 assert.strictEqual(statusRow(draft[0]), 'Draft');
 r = post({ action: 'aksi_massal', jenis: 'ajukan', rows: draft }, 'ricko', 'approver'); assert.strictEqual(r.ok, true, JSON.stringify(r));
 assert.strictEqual(statusRow(draft[1]), 'Diajukan'); ok('ajukan massal: Draft -> Diajukan');
@@ -57,6 +57,22 @@ r = post({ action: 'aksi_massal', jenis: 'batalkan', rows: draft }, 'yanuar', 'a
 assert.strictEqual(r.berhasil, 2); assert.strictEqual(statusRow(draft[0]), 'Dibatalkan'); ok('batalkan massal oleh PIC-nya');
 r = post({ action: 'aksi_massal', jenis: 'batalkan', rows: [rows[0]] }, 'yanuar', 'anggota');
 assert.strictEqual(r.ok, false); assert.strictEqual(statusRow(rows[0]), 'Approved'); ok('yang sudah di-approve tidak bisa dibatalkan anggota (sama dengan satu per satu)');
+
+// ----- unggah diulang tidak dobel, kabar per potongan digabung
+{
+  const isi = (ke, x) => Object.assign({ item: 'Tisu', tipe: 'Opex', jalur: 'Pengajuan', pic: 'yanuar', estimasi: 7000, ke }, x);
+  const jml = () => e.sheets.kegiatan.rows.filter((x) => x[4] === 'Tisu').length;
+  kabar.length = 0;
+  postMentah({ action: 'tambah_banyak', status: 'Diajukan', items: [isi(1), isi(2)] }, 'yanuar', 'anggota');   // dua baris kembar di file yang sama = dua kegiatan
+  assert.strictEqual(jml(), 2);
+  let u = postMentah({ action: 'tambah_banyak', status: 'Diajukan', items: [isi(1), isi(2), isi(1, { estimasi: 8000 })] }, 'yanuar', 'anggota');
+  assert.strictEqual(jml(), 3); assert.strictEqual(u.berhasil, 3); assert.strictEqual(u.sudah, 2); assert.strictEqual(u.rows_baru.length, 1); ok('unggah diulang: baris yang sudah masuk dilewati, baris baru tetap masuk');
+  assert.strictEqual(postMentah({ action: 'tambah_banyak', status: 'Diajukan', items: [isi(1)] }, 'ricko', 'approver').sudah, 0); ok('baris yang sama dari orang lain bukan dobel');
+  const br = u.hasil[0].row; postMentah({ action: 'cancel_kegiatan', row: br }, 'lemon', 'approver');
+  assert.strictEqual(postMentah({ action: 'tambah_banyak', status: 'Diajukan', items: [isi(1)] }, 'yanuar', 'anggota').sudah, 0); ok('kegiatan yang sudah dibatalkan boleh diunggah lagi');
+  postMentah({ action: 'kirim_kabar' }, 'yanuar', 'anggota');
+  const km = kabar.filter((k) => k.kabar === 'massal' && k.data.oleh === 'Yanuar'); assert.strictEqual(km.length, 1); assert.strictEqual(km[0].data.jumlah, 4); ok('unggahan per potongan: tetap satu kabar gabungan');
+}
 
 // ----- transfer massal
 {
