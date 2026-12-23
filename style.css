@@ -8,7 +8,7 @@
   --accent: #4A87A8;
   --accent-light: #E4EEF3;
   --accent-dark: #2D5A72;
-  --amber: #B8860B;
+  --amber: #8A6200;
   --amber-bg: #FBF2DD;
   --green: #2F6B3A;
   --green-bg: #E6F0E6;
@@ -152,9 +152,12 @@ td.empty-state, td.empty { text-align: center; color: var(--text-muted); padding
 .badge.selesai { background: var(--green-bg); color: var(--green); }
 
 .aksi-btn {
-  border: none; padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  border: none; padding: 6px 11px; min-height: 30px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
   cursor: pointer; margin-right: 4px; text-decoration: none; display: inline-block; font-family: inherit;
 }
+.aksi-isi { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.aksi-isi .aksi-btn { margin-right: 0; white-space: nowrap; }
+@media (min-width: 1100px) { #tableKegiatan td.aksi { min-width: 342px; } #tableKegiatan td, #tableKegiatan th { padding-left: 9px; padding-right: 9px; } }
 .aksi-btn.approve { background: var(--green-bg); color: var(--green); }
 .aksi-btn.reject { background: var(--red-bg); color: var(--red); }
 .aksi-btn.dana { background: var(--accent-light); color: var(--accent-dark); }
@@ -417,6 +420,17 @@ body.savebar-on .toast { top: 56px; }
   #tableKegiatan td[data-label="Estimasi"] { order: 4; } #tableKegiatan td[data-label="Actual"] { order: 5; } #tableKegiatan td[data-label="Selisih"] { order: 6; }
   #tableKegiatan td[data-label="Kategori"] { order: 7; grid-column: span 2; } #tableKegiatan td[data-label="Tipe"] { order: 8; }
   #tableKegiatan td.item { order: 0; } #tableKegiatan td.aksi { order: 9; }
+  /* kartu pendek: isian kosong hilang, keterangan satu baris, tombol satu baris */
+  #tableKegiatan td.kosong { display: none; }
+  #tableKegiatan td[data-label="Estimasi"] { order: 2; } #tableKegiatan td[data-label="Kategori"] { grid-column: auto; }
+  #tableKegiatan td.item .sub { display: inline; margin: 0 8px; }
+  #tableKegiatan tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 4px 14px 10px; }
+  #tableKegiatan td { width: auto; padding: 2px 0; }
+  #tableKegiatan td.item, #tableKegiatan td.aksi, #tableKegiatan td.empty-state { width: 100%; }
+  #tableKegiatan td[data-label="Tipe"] { order: 3; } #tableKegiatan td[data-label="Deadline"] { order: 4; }
+  #tableKegiatan td.aksi { padding-top: 6px; } #tableKegiatan td.aksi .aksi-btn { padding: 7px 10px; min-height: 36px; }
+  #tableKegiatan input.pilih { width: 22px !important; height: 22px !important; vertical-align: -5px; }
+  input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.big), select, textarea { font-size: 16px !important; }
 }
 
 /* Tombol Filter + panel (waktu, kategori, tipe, PIC, status, dana) */

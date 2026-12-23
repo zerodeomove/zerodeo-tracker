@@ -381,6 +381,7 @@ function renderTable() {
     return;
   }
 
+  const kosong = (v) => (String(v || '').trim() ? '' : ' class="kosong"');   // di HP isian kosong tidak ditampilkan (kartu lebih pendek)
   tbody.innerHTML = rows.map((r) => {
     const rowNo = Number(r['_row']);
     const statusClass = STATUS_CLASS[r['Status']] || 'draft';
@@ -410,15 +411,15 @@ function renderTable() {
     if (!pend.has(rowNo)) aksi += editBtn;
     return `<tr>
       <td class="item">${typeof centangHtml === 'function' ? centangHtml(r) : ''}${zEsc(r['Item Kegiatan'] || '-')}${/^https?:\/\//i.test(r['Nota/Bukti'] || '') ? ` <a class="nota-link" href="${zEsc(r['Nota/Bukti'])}" data-item="${zEsc(r['Item Kegiatan'] || '')}" onclick="return openNota(this)" target="_blank" rel="noopener noreferrer" title="Lihat nota">📎</a>` : ''}<div class="sub">${r['Tanggal Dicatat'] ? 'dicatat ' + zEsc(fmtDate(r['Tanggal Dicatat'])) : ''}${r['Tanggal Dicatat'] && r['Dana'] ? ' · ' : ''}${r['Dana'] ? 'Dana: ' + zEsc(r['Dana']) : ''}</div>${tfInfoHtml(r)}</td>
-      <td data-label="Kategori">${zEsc(r['Kategori'] || '-')}</td>
-      <td data-label="Tipe">${zEsc(r['Tipe'] || '-')}</td>
-      <td data-label="PIC">${zEsc(picNama(r['PIC']) || '-')}</td>
+      <td data-label="Kategori"${kosong(r['Kategori'])}>${zEsc(r['Kategori'] || '-')}</td>
+      <td data-label="Tipe"${kosong(r['Tipe'])}>${zEsc(r['Tipe'] || '-')}</td>
+      <td data-label="PIC"${kosong(r['PIC'])}>${zEsc(picNama(r['PIC']) || '-')}</td>
       <td data-label="Status">${tfSebagian(r) ? '<span class="badge sebagian">Ditransfer sebagian</span>' : `<span class="badge ${statusClass}">${zEsc(r['Status'] || 'Draft')}</span>`}</td>
-      <td data-label="Deadline" class="${deadlineSoon ? 'deadline-soon' : ''}">${zEsc(fmtDate(r['Deadline Kegiatan']))}</td>
+      <td data-label="Deadline" class="${deadlineSoon ? 'deadline-soon' : ''}${r['Deadline Kegiatan'] ? '' : ' kosong'}">${zEsc(fmtDate(r['Deadline Kegiatan']))}</td>
       <td data-label="Estimasi" class="num">${fmtRupiah(r['Estimasi (Rp)'])}</td>
-      <td data-label="Actual" class="num">${fmtRupiah(r['Actual (Rp)'])}</td>
-      <td data-label="Selisih" class="num">${fmtRupiah(selisihOf(r))}</td>
-      <td class="aksi">${aksi}</td>
+      <td data-label="Actual" class="num${fmtRupiah(r['Actual (Rp)']) === '-' ? ' kosong' : ''}">${fmtRupiah(r['Actual (Rp)'])}</td>
+      <td data-label="Selisih" class="num${fmtRupiah(selisihOf(r)) === '-' ? ' kosong' : ''}">${fmtRupiah(selisihOf(r))}</td>
+      <td class="aksi"><div class="aksi-isi">${aksi}</div></td>
     </tr>`;
   }).join('');
   if (typeof renderMassalBar === 'function') { renderMassalBar(); sinkronPilihSemua(); }
