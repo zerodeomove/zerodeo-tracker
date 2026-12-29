@@ -44,7 +44,7 @@
  */
 
 var MKT_TABS = {
-  strategi: ['ID', 'Nama Strategi', 'Lane', 'Pesan Inti', 'Channel', 'Mulai', 'Selesai', 'PIC', 'Status', 'Dicatat Pada', 'Kalender'],   // Kalender: ikut Kalender Tim di Tracker (bawaan ya)
+  strategi: ['ID', 'Nama Strategi', 'Lane', 'Pesan Inti', 'Channel', 'Mulai', 'Selesai', 'PIC', 'Status', 'Dicatat Pada', 'Kalender', 'Kegiatan'],   // Kalender: ikut Kalender Tim di Tracker (bawaan ya); Kegiatan: ID pengeluaran Budgeting strategi ini
   lane: ['Lane', 'Sembunyi'],
   channel: ['Channel', 'Sembunyi'],   // Sembunyi = TRUE: tidak muncul di pilihan, riwayat tetap
   hasil_event: ['ID', 'Tanggal Event', 'Nama Event', 'Channel', 'Nama Komunitas', 'Kode Voucher',
@@ -63,6 +63,7 @@ var SEED_BATAS_BAWAAN = 7;   // hari sejak sampel diterima sebelum PIC diingatka
 // Kolom "Kegiatan" di hasil_event: ID kegiatan Budgeting yang membiayai event itu (dipisah koma), supaya biaya per orang hadir
 // dan per order bisa dihitung. Diisi peran selain marketing (peran marketing tidak melihat kegiatan dan uang).
 var MKT_MAKS_KEGIATAN = 10;
+var MKT_MAKS_KEGIATAN_STRATEGI = 50;   // mis. satu strategi KOL = satu pengeluaran per KOL
 var MKT_DATE_COLS = { strategi: [6, 7], hasil_event: [2], seeding_kreator: [7, 8, 9] };
 var MKT_SEED_LANE = ['Crystal Glow', 'Daily Active', 'Vital Fresh'];
 var MKT_SEED_CHANNEL = ['Shopee', 'TikTok Shop', 'TikTok', 'Instagram',
@@ -218,8 +219,10 @@ function mkt_readList_(name, headerName) {
 
 function mkt_getData() {
   mkt_ensureTabs_();
+  var strategi = mkt_readTab_('strategi');
+  if (isMarketingOnly_()) strategi.forEach(function (r) { delete r['Kegiatan']; });   // peran marketing tidak melihat kegiatan dan uang
   return {
-    strategi: mkt_readTab_('strategi'),
+    strategi: strategi,
     lane: mkt_readList_('lane', 'Lane'),
     channel: mkt_readList_('channel', 'Channel'),
     label_tersembunyi: { lane: mkt_readLabels_('lane', 'Lane').filter(function (x) { return x.sembunyi; }).map(function (x) { return x.nama; }),
@@ -307,6 +310,13 @@ function mkt_addStrategi_(d) {
   if (!pics.length) return { ok: false, error: 'PIC tidak dikenali.' };
   var status = d.status || 'Ide';
   if (MKT_STATUS.indexOf(status) === -1) return { ok: false, error: 'Status tidak dikenali.' };
+  // pengeluaran Budgeting strategi ini (peran marketing: diabaikan, sama seperti hasil event)
+  var keg = '';
+  if (!isMarketingOnly_() && Array.isArray(d.kegiatan) && d.kegiatan.length) {
+    var ck = mkt_cekKegiatan_(d.kegiatan, MKT_MAKS_KEGIATAN_STRATEGI, 'strategi');
+    if (ck.error) return { ok: false, error: ck.error };
+    keg = ck.ids.join(', ');
+  }
 
   var lane = mkt_resolveLabels_('lane', laneIn);
   var channel = mkt_resolveLabels_('channel', chIn);
@@ -314,8 +324,12 @@ function mkt_addStrategi_(d) {
 
   var id = 'S' + new Date().getTime().toString(36);
   var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('strategi');
-  mkt_append_(sheet, [id, nama, lane.join(', '), pesan, channel.join(', '), mulai, selesai, pics.join(', '), status, new Date(), d.kalender === false ? 'tidak' : 'ya']);
-  return { ok: true, id: id, lane: lane, channel: channel };
+  var baris = [id, nama, lane.join(', '), pesan, channel.join(', '), mulai, selesai, pics.join(', '), status, new Date(), d.kalender === false ? 'tidak' : 'ya'];
+  var kol = mkt_kolom_(sheet, 'Kegiatan', 'strategi');
+  while (baris.length < kol - 1) baris.push('');
+  baris[kol - 1] = keg;
+  mkt_append_(sheet, baris);
+  return { ok: true, id: id, lane: lane, channel: channel, kegiatan: keg };
 }
 
 // PIC satu atau beberapa: array id/nama, atau teks dipisah koma -> daftar id yang dikenal (urutan dijaga, tanpa dobel)
@@ -330,6 +344,13 @@ function mkt_updateStrategi_(d) {
   var ids = sheet.getRange(2, 1, last - 1, 1).getValues(), row = 0;
   for (var i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(d.id)) { row = i + 2; break; }
   if (!row) return { ok: false, error: 'Strategi tidak ditemukan.' };
+  // pengeluaran diperiksa sebelum ada yang ditulis, supaya kalau ditolak tidak ada yang berubah setengah
+  var ck = null;
+  if (d.kegiatan !== undefined) {
+    if (isMarketingOnly_()) return { ok: false, error: 'Peran marketing tidak bisa menautkan kegiatan Budgeting.' };
+    ck = mkt_cekKegiatan_(Array.isArray(d.kegiatan) ? d.kegiatan : [], MKT_MAKS_KEGIATAN_STRATEGI, 'strategi');
+    if (ck.error) return { ok: false, error: ck.error };
+  }
   var col = function (judul) { return MKT_TABS.strategi.indexOf(judul) + 1; };
   var set = function (judul, v) { sheet.getRange(row, col(judul)).setValue(mkt_safe_(v)); };
   var ubah = [];
@@ -345,6 +366,7 @@ function mkt_updateStrategi_(d) {
     if (!t.ok) return t;
     ubah.push('tanggal');
   }
+  if (ck) { sheet.getRange(row, mkt_kolom_(sheet, 'Kegiatan', 'strategi')).setValue(ck.ids.join(', ')); ubah.push('pengeluaran (' + ck.ids.length + ')'); }
   return { ok: true, id: d.id, message: 'Strategi diperbarui' + (ubah.length ? ': ' + ubah.join(', ') : '') + '.' };
 }
 // ubah tanggal mulai / selesai strategi (dari web Zerodeo, atau dari Tracker lewat Hub). selesai kosong = belum ditentukan.
@@ -415,18 +437,19 @@ function mkt_addHasilEvent_(d) {
   return { ok: true, id: id, kegiatan: keg };
 }
 
-function mkt_kolom_(sheet, judul) {
+function mkt_kolom_(sheet, judul, tab) {
   var lastCol = Math.max(sheet.getLastColumn(), 1);
   var h = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(function (x) { return String(x).trim(); });
   var i = h.indexOf(judul);
-  return i >= 0 ? i + 1 : MKT_TABS.hasil_event.indexOf(judul) + 1;
+  return i >= 0 ? i + 1 : MKT_TABS[tab || 'hasil_event'].indexOf(judul) + 1;
 }
 
 // ID kegiatan harus ada di tab kegiatan. Hasil: { ids } atau { error }.
-function mkt_cekKegiatan_(ids) {
+function mkt_cekKegiatan_(ids, maks, untuk) {
+  maks = maks || MKT_MAKS_KEGIATAN;
   var bersih = [];
   (ids || []).forEach(function (x) { x = mkt_text_(x, 40); if (x && bersih.indexOf(x) === -1) bersih.push(x); });
-  if (bersih.length > MKT_MAKS_KEGIATAN) return { error: 'Maksimal ' + MKT_MAKS_KEGIATAN + ' kegiatan per event.' };
+  if (bersih.length > maks) return { error: 'Maksimal ' + maks + ' kegiatan per ' + (untuk || 'event') + '.' };
   if (!bersih.length) return { ids: [] };
   var ada = {};
   sheetToObjects(SpreadsheetApp.getActiveSpreadsheet().getSheetByName('kegiatan')).forEach(function (k) { if (k.ID) ada[String(k.ID)] = true; });

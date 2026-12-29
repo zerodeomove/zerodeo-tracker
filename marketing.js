@@ -29,12 +29,20 @@ function biayaKegiatan(k) {
   return actual > 0 ? { rp: actual, est: false } : { rp: Number(k['Estimasi (Rp)']) || 0, est: true };
 }
 // Total biaya event dari kegiatan yang ditautkan. est = ada yang masih memakai Estimasi.
-function biayaEvent(e) {
-  const ids = idsKegiatan(e);
+function biayaEvent(e) { return biayaIds(idsKegiatan(e)); }
+function biayaIds(ids) {
   let rp = 0, est = false, n = 0;
   ids.forEach((id) => { const k = kegiatanData.find((x) => String(x.ID) === id); if (!k) return; const b = biayaKegiatan(k); rp += b.rp; est = est || (b.est && b.rp > 0); n++; });
   return { rp, est, n, ada: ids.length > 0 };
 }
+// Biaya strategi = pengeluaran yang dicentang di strategi + di hasil event-nya; tiap pengeluaran dihitung sekali.
+function biayaStrategi(r) {
+  const ids = new Set(idsKegiatan(r)), kunci = String(r['Nama Strategi'] || '').trim().toLowerCase();
+  M.hasil_event.forEach((e) => { if (kunci && String(e.Strategi || '').trim().toLowerCase() === kunci) idsKegiatan(e).forEach((x) => ids.add(x)); });
+  return biayaIds(Array.from(ids));
+}
+// Apps Script sudah punya kolom Kegiatan di tab strategi? (kalau belum, bagian pengeluaran tidak ditampilkan supaya tidak terkesan tersimpan)
+const strategiBisaBiaya = () => !isMarketingOnly() && kegiatanData.length > 0 && M.strategi.some((r) => 'Kegiatan' in r);
 const rpEvent = (b) => (b.ada ? (b.est ? '<span class="biaya-est">≈</span>' : '') + fmtRupiah(b.rp) : '<span class="sub">-</span>');
 const perOrang = (rp, n, est) => (rp > 0 && n > 0 ? (est ? '<span class="biaya-est">≈</span>' : '') + fmtRupiah(rp / n) : '-');
 
@@ -46,7 +54,7 @@ function pilihanKegiatan(tanggal, terpilih, cari) {
     .filter((k) => !q || ((k['Item Kegiatan'] || '') + ' ' + (k['Project/Brand'] || '')).toLowerCase().includes(q))
     .map((k) => ({ k, jarak: k['Deadline Kegiatan'] ? Math.abs(new Date(k['Deadline Kegiatan']).getTime() - t) : 9e15 }))
     .sort((a, b) => (terpilih.has(String(b.k.ID)) - terpilih.has(String(a.k.ID))) || a.jarak - b.jarak)
-    .slice(0, 40).map((x) => x.k);
+    .slice(0, Math.max(40, terpilih.size + 20)).map((x) => x.k);
 }
 function renderPilihanKegiatan(wadahId, tanggal, terpilih, cari) {
   const list = pilihanKegiatan(tanggal, terpilih, cari);
@@ -56,12 +64,17 @@ function renderPilihanKegiatan(wadahId, tanggal, terpilih, cari) {
       <span><b>${zEsc(k['Item Kegiatan'] || '(tanpa nama)')}</b><span class="sub">${[k['Project/Brand'] ? zEsc(k['Project/Brand']) : '', k['Deadline Kegiatan'] ? mktDate(k['Deadline Kegiatan']) : '', (b.est ? '≈' : '') + fmtRupiah(b.rp), zEsc(k.Status || '')].filter(Boolean).join(' · ')}</span></span></label>`;
   }).join('') || '<span class="sub">Tidak ada kegiatan yang cocok.</span>';
 }
-function pasangPemilih(wadahId, cariId, ambilTanggal, terpilih) {
+function totalPilihan(totalId, terpilih) {
+  const b = biayaIds(Array.from(terpilih));
+  $(totalId).textContent = terpilih.size ? terpilih.size + ' dipilih · ' + (b.est ? '≈' : '') + (b.rp ? fmtRupiah(b.rp) : 'Rp0') : 'Belum ada yang dipilih.';
+}
+function pasangPemilih(wadahId, cariId, ambilTanggal, terpilih, totalId) {
   $(wadahId).addEventListener('change', (e) => {
     const id = e.target && e.target.dataset && e.target.dataset.keg;
     if (!id) return;
     if (e.target.checked) terpilih.add(id); else terpilih.delete(id);
     e.target.closest('.chip').classList.toggle('on', e.target.checked);
+    if (totalId) totalPilihan(totalId, terpilih);
   });
   $(cariId).addEventListener('input', () => renderPilihanKegiatan(wadahId, ambilTanggal(), terpilih, $(cariId).value));
 }
@@ -69,21 +82,63 @@ const eKeg = new Set();
 pasangPemilih('e-kegChips', 'e-kegCari', () => $('e-tanggal').value, eKeg);
 $('e-tanggal').addEventListener('change', () => { if (!$('e-kegWrap').hidden) renderPilihanKegiatan('e-kegChips', $('e-tanggal').value, eKeg, $('e-kegCari').value); });
 
-// Hubungkan event yang sudah tercatat
+// Pengeluaran di form strategi
+const sKeg = new Set();
+pasangPemilih('s-kegChips', 's-kegCari', () => $('s-mulai').value, sKeg, 's-kegTotal');
+function tampilKegStrategi() {
+  $('s-kegWrap').hidden = !strategiBisaBiaya();
+  if ($('s-kegWrap').hidden) return;
+  renderPilihanKegiatan('s-kegChips', $('s-mulai').value, sKeg, $('s-kegCari').value);
+  totalPilihan('s-kegTotal', sKeg);
+}
+$('s-mulai').addEventListener('change', tampilKegStrategi);
+
+// Hubungkan event / strategi yang sudah tercatat (popup yang sama)
 const ekKeg = new Set();
-let ekEvent = null;
-pasangPemilih('ek-chips', 'ek-cari', () => (ekEvent ? ekEvent['Tanggal Event'] : ''), ekKeg);
+let ekEvent = null, ekStrategi = null;
+pasangPemilih('ek-chips', 'ek-cari', () => (ekStrategi ? ekStrategi.Mulai : ekEvent ? ekEvent['Tanggal Event'] : ''), ekKeg, 'ek-total');
 function bukaHubungkan(id) {
   if (!mktReady()) return;
   ekEvent = M.hasil_event.find((e) => String(e.ID) === String(id));
   if (!ekEvent) return;
+  ekStrategi = null;
   ekKeg.clear(); idsKegiatan(ekEvent).forEach((x) => ekKeg.add(x));
   $('ek-judul').textContent = 'Kegiatan untuk "' + (ekEvent['Nama Event'] || '') + '"';
+  $('ek-hint').textContent = 'Pilih kegiatan Budgeting yang membiayai event ini. Biaya memakai Actual; kalau belum ada, memakai Estimasi (ditandai ≈).';
   $('ek-cari').value = '';
   renderPilihanKegiatan('ek-chips', ekEvent['Tanggal Event'], ekKeg, '');
+  totalPilihan('ek-total', ekKeg);
+  openModal('m-eventKeg');
+}
+function bukaBiayaStrategi(id) {
+  if (!mktReady()) return;
+  const r = M.strategi.find((x) => String(x.ID) === String(id));
+  if (!r) return;
+  ekStrategi = r; ekEvent = null;
+  ekKeg.clear(); idsKegiatan(r).forEach((x) => ekKeg.add(x));
+  const total = biayaStrategi(r).n, sendiri = biayaIds(idsKegiatan(r)).n;
+  $('ek-judul').textContent = 'Pengeluaran "' + (r['Nama Strategi'] || '') + '"';
+  $('ek-hint').textContent = 'Centang semua pengeluaran strategi ini, mis. satu per KOL. Biaya memakai Actual; kalau belum ada, memakai Estimasi (ditandai ≈).' +
+    (total > sendiri ? ' ' + (total - sendiri) + ' pengeluaran lain sudah terhitung lewat hasil event-nya, tidak perlu dicentang lagi.' : '');
+  $('ek-cari').value = '';
+  renderPilihanKegiatan('ek-chips', r.Mulai, ekKeg, '');
+  totalPilihan('ek-total', ekKeg);
   openModal('m-eventKeg');
 }
 $('ek-simpan').addEventListener('click', () => {
+  if (ekStrategi) {
+    const id = ekStrategi.ID, nama = ekStrategi['Nama Strategi'], pilih = Array.from(ekKeg);
+    const cari = () => M.strategi.find((x) => String(x.ID) === String(id));
+    enqueueSave({
+      label: 'Pengeluaran strategi: ' + nama,
+      payload: { action: 'update_strategi', id, kegiatan: pilih },
+      okMsg: 'Pengeluaran "' + nama + '" tersimpan.',
+      lokal: () => { const r = cari(), lama = r ? r.Kegiatan : null; if (r) r.Kegiatan = pilih.join(', '); return { lama }; },
+      balik: (x) => { const r = cari(); if (r && x) r.Kegiatan = x.lama; }
+    });
+    closeModal('m-eventKeg');
+    return;
+  }
   if (!ekEvent) return;
   const ev = ekEvent, ids = Array.from(ekKeg);
   enqueueSave({
@@ -177,15 +232,22 @@ function renderStrategi() {
   muatTugasTracker();
   if ($('btnSinkronSemua')) $('btnSinkronSemua').hidden = !isDecider();
   renderTimeline(rows.slice().sort((a, b) => String(a.Mulai || '').localeCompare(String(b.Mulai || ''))));   // garis waktu tetap urut kalender
-  if (!rows.length) { $('bodyS').innerHTML = '<tr><td colspan="6" class="empty">Belum ada strategi yang cocok.</td></tr>'; return; }
+  const biaya = strategiBisaBiaya();
+  $('theadS').innerHTML = '<tr><th>Strategi</th><th>Lane</th><th>Channel</th><th>Periode</th><th>PIC</th>' + (biaya ? '<th>Biaya</th>' : '') + '<th>Status</th></tr>';
+  if (!rows.length) { $('bodyS').innerHTML = '<tr><td colspan="7" class="empty">Belum ada strategi yang cocok.</td></tr>'; return; }
   $('bodyS').innerHTML = rows.map((r) => `<tr>
     <td style="max-width:300px"><b>${zEsc(r['Nama Strategi'])}</b> <button type="button" class="tgl-ubah" title="Ubah strategi" onclick="openStrategi('${zEsc(r.ID)}')">✎</button><div class="sub">${zEsc(r['Pesan Inti'])}</div></td>
     <td>${splitList(r.Lane).map((x) => `<span class="pill">${zEsc(x)}</span>`).join('')}</td>
     <td>${splitList(r.Channel).map((x) => `<span class="pill alt">${zEsc(x)}</span>`).join('')}</td>
     <td style="white-space:nowrap" id="stg-${zEsc(r.ID)}">${mktDate(r.Mulai)}${r.Selesai ? ' – ' + mktDate(r.Selesai) : ' →'} ${String(r.Kalender || '') === 'ya' ? ' <span title="Masuk Kalender Tim">📅</span>' : ''} <button type="button" class="tgl-ubah" title="Ubah tanggal / Kalender Tim (ikut ke Tracker)" onclick="ubahTanggalStrategi('${zEsc(r.ID)}')">✎</button></td>
     <td>${zEsc(picIdList(r.PIC).map((x) => picNama(x)).join(', ') || picNama(r.PIC))}</td>
-    <td><select data-id="${zEsc(r.ID)}" onchange="setStrategiStatus(this.dataset.id, this.value)">${MKT_STATUS.map((s) => `<option ${s === r.Status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+    ${biaya ? selBiayaStrategi(r) : ''}<td><select data-id="${zEsc(r.ID)}" onchange="setStrategiStatus(this.dataset.id, this.value)">${MKT_STATUS.map((s) => `<option ${s === r.Status ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
   </tr>`).join('');
+}
+
+function selBiayaStrategi(r) {
+  const b = biayaStrategi(r);
+  return `<td style="white-space:nowrap">${b.n ? `<b>${rpEvent(b)}</b><br>` : ''}<button type="button" class="link-keg" data-id="${zEsc(r.ID)}" onclick="bukaBiayaStrategi(this.dataset.id)">${b.n ? '🔗 ' + b.n + ' pengeluaran' : '🔗 Hubungkan'}</button></td>`;
 }
 
 // ---------- garis waktu strategi ----------
@@ -397,6 +459,7 @@ function openStrategi(editId) {
   sOpts.channel = M.channel.slice();
   sSel.lane.clear(); sSel.channel.clear();
   $('s-mulai').value = todayStr();
+  sKeg.clear();
   $('s-kalender').checked = true; $('s-tugas').value = ''; $('s-dariTracker').hidden = true;
   const me = myUid(); picChips('s-pic', me && TIM.some((t) => t.id === me) ? [me] : []);
   if (r) {
@@ -406,7 +469,9 @@ function openStrategi(editId) {
     splitList(r.Lane).forEach((x) => { if (sOpts.lane.indexOf(x) === -1) sOpts.lane.push(x); sSel.lane.add(x); });
     splitList(r.Channel).forEach((x) => { if (sOpts.channel.indexOf(x) === -1) sOpts.channel.push(x); sSel.channel.add(x); });
     picChips('s-pic', picIdList(r.PIC));
+    idsKegiatan(r).forEach((x) => sKeg.add(x));
   }
+  tampilKegStrategi();
   $('m-strategi').querySelector('h3').textContent = r ? 'Ubah strategi' : 'Strategi baru';
   $('s-submit').textContent = r ? 'Simpan perubahan' : 'Simpan strategi';
   renderChips('lane'); renderChips('channel');
@@ -482,13 +547,15 @@ $('strategiForm').addEventListener('submit', (e) => {
   if (!ok) return;
 
   const lane = Array.from(sSel.lane), channel = Array.from(sSel.channel);
+  const keg = $('s-kegWrap').hidden ? null : Array.from(sKeg);   // null = tidak dikirim (tautan lama tidak disentuh)
   const snap = snapshotForm($('strategiForm'));
   if (sEdit) {
     const id = sEdit, r = M.strategi.find((x) => String(x.ID) === String(id)) || {};
     const payload = { action: 'update_strategi', id, nama: v.nama, pesan: v.pesan, lane, channel, mulai: v.mulai, selesai: v.selesai || '', pic: v.pic, status: v.status, kalender: $('s-kalender').checked };
+    if (keg && keg.join(', ') !== idsKegiatan(r).join(', ')) payload.kegiatan = keg;
     const lama = Object.assign({}, r);
     enqueueSave({ label: 'Ubah strategi: ' + v.nama, payload, okMsg: 'Strategi "' + v.nama + '" diperbarui (tugas Tracker ikut).',
-      lokal: () => { Object.assign(r, { 'Nama Strategi': v.nama, 'Pesan Inti': v.pesan, Lane: lane.join(', '), Channel: channel.join(', '), Mulai: v.mulai, Selesai: v.selesai || '', PIC: v.pic.join(', '), Status: v.status, Kalender: $('s-kalender').checked ? 'ya' : 'tidak' }); return lama; },
+      lokal: () => { Object.assign(r, { 'Nama Strategi': v.nama, 'Pesan Inti': v.pesan, Lane: lane.join(', '), Channel: channel.join(', '), Mulai: v.mulai, Selesai: v.selesai || '', PIC: v.pic.join(', '), Status: v.status, Kalender: $('s-kalender').checked ? 'ya' : 'tidak' }); if (payload.kegiatan) r.Kegiatan = keg.join(', '); return lama; },
       balik: (x) => { Object.keys(r).forEach((k) => delete r[k]); Object.assign(r, x); } });
     sEdit = null; $('strategiForm').reset(); sSel.lane.clear(); sSel.channel.clear();
     closeModal('m-strategi');
@@ -499,13 +566,14 @@ $('strategiForm').addEventListener('submit', (e) => {
   enqueueSave({
     label: 'Strategi: ' + v.nama,
     payload: { action: 'add_strategi', nama: v.nama, pesan: v.pesan, lane: lane, channel: channel,
-      mulai: v.mulai, selesai: v.selesai || null, pic: v.pic, status: v.status, kalender: $('s-kalender').checked, tugas_id: tugasId || undefined },
+      mulai: v.mulai, selesai: v.selesai || null, pic: v.pic, status: v.status, kalender: $('s-kalender').checked, tugas_id: tugasId || undefined, kegiatan: keg && keg.length ? keg : undefined },
     okMsg: 'Strategi "' + v.nama + '" tersimpan. Lane/channel baru otomatis masuk daftar untuk semua orang.',
     restore: () => {
       openStrategi(); restoreForm(snap);
       lane.forEach((x) => { if (sOpts.lane.indexOf(x) === -1) sOpts.lane.push(x); sSel.lane.add(x); });
       channel.forEach((x) => { if (sOpts.channel.indexOf(x) === -1) sOpts.channel.push(x); sSel.channel.add(x); });
       renderChips('lane'); renderChips('channel');
+      (keg || []).forEach((x) => sKeg.add(x)); tampilKegStrategi();
     }
   });
   $('strategiForm').reset(); sSel.lane.clear(); sSel.channel.clear();

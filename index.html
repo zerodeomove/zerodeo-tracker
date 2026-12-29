@@ -152,8 +152,8 @@
       <div class="dari-tracker" id="dariTracker" hidden></div>
       <div class="scroll" id="wrapTabelS">
         <table>
-          <thead><tr><th>Strategi</th><th>Lane</th><th>Channel</th><th>Periode</th><th>PIC</th><th>Status</th></tr></thead>
-          <tbody id="bodyS"><tr><td colspan="6" class="empty">Memuat…</td></tr></tbody>
+          <thead id="theadS"><tr><th>Strategi</th><th>Lane</th><th>Channel</th><th>Periode</th><th>PIC</th><th>Status</th></tr></thead>
+          <tbody id="bodyS"><tr><td colspan="7" class="empty">Memuat…</td></tr></tbody>
         </table>
       </div>
       <div id="wrapWaktuS" hidden>
@@ -721,6 +721,11 @@
         <label>Status
           <select id="s-status"><option>Ide</option><option>Jalan</option><option>Selesai</option></select></label>
       </div>
+      <div class="l" id="s-kegWrap" hidden>Pengeluaran strategi ini (opsional)
+        <input type="text" id="s-kegCari" placeholder="Cari pengeluaran, mis. Kol…" autocomplete="off">
+        <div class="chips keg-chips" id="s-kegChips"></div>
+        <span class="hint" id="s-kegTotal"></span>
+      </div>
       <label class="cek-kal"><input type="checkbox" id="s-kalender" checked> Masukkan ke Kalender Tim <span class="opt">(tugasnya tetap masuk Tracker PIC)</span></label>
       <input type="hidden" id="s-tugas">
 
@@ -737,9 +742,10 @@
 <div class="modal-overlay" id="m-eventKeg">
   <div class="modal-box">
     <h3 id="ek-judul">Hubungkan ke kegiatan</h3>
-    <div class="hint">Pilih kegiatan Budgeting yang membiayai event ini. Biaya memakai Actual; kalau belum ada, memakai Estimasi (ditandai ≈).</div>
+    <div class="hint" id="ek-hint"></div>
     <input type="text" id="ek-cari" placeholder="Cari kegiatan…" autocomplete="off">
     <div class="chips keg-chips" id="ek-chips"></div>
+    <div class="hint" id="ek-total"></div>
     <div class="modal-actions">
       <button type="button" class="btn-cancel" onclick="closeModal('m-eventKeg')">Tutup</button>
       <button type="button" class="btn-submit" id="ek-simpan">Simpan</button>

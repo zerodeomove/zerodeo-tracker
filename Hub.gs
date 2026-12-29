@@ -435,9 +435,28 @@ function botBaca_(uid, peran, q) {
       if (q.milikku && !milik(r['PIC'])) return false;
       if (teks && ((r['Nama Strategi'] || '') + ' ' + (r['Pesan Inti'] || '') + ' ' + (r['Channel'] || '')).toLowerCase().indexOf(teks) === -1) return false;
       return true;
-    }).map(function (r) {
-      return { id: r['ID'], nama: r['Nama Strategi'], lane: r['Lane'] || '', channel: r['Channel'] || '', pesan: String(r['Pesan Inti'] || '').slice(0, 200),
+    });
+    // biaya strategi = pengeluaran yang ditautkan ke strategi + ke hasil event-nya (tiap pengeluaran dihitung sekali)
+    var stKeg = {}, stEv = uang && st.length ? mkt_readTab_('hasil_event') : [];
+    if (uang && st.length) kegiatan().forEach(function (k) { stKeg[String(k['ID'])] = k; });
+    var pisah = function (v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); };
+    st = st.map(function (r) {
+      var o = { id: r['ID'], nama: r['Nama Strategi'], lane: r['Lane'] || '', channel: r['Channel'] || '', pesan: String(r['Pesan Inti'] || '').slice(0, 200),
         mulai: r['Mulai'] || '', selesai: r['Selesai'] || '', pic: nama(r['PIC']), status: r['Status'] };
+      if (!uang) return o;
+      var ids = pisah(r['Kegiatan']), semua = ids.slice(), kunci = String(r['Nama Strategi'] || '').trim().toLowerCase();
+      stEv.forEach(function (e) { if (kunci && String(e['Strategi'] || '').trim().toLowerCase() === kunci) pisah(e['Kegiatan']).forEach(function (x) { if (semua.indexOf(x) === -1) semua.push(x); }); });
+      if (ids.length) o.kegiatan_id = ids;
+      if (semua.length) {
+        o.biaya = 0; o.biaya_perkiraan = false; o.pengeluaran = [];
+        semua.forEach(function (x) {
+          var k = stKeg[x]; if (!k || k['Status'] === 'Dibatalkan') return;
+          var act = Number(k['Actual (Rp)']) || 0, n = act || Number(k['Estimasi (Rp)']) || 0;
+          o.biaya += n; if (!act && n) o.biaya_perkiraan = true;
+          if (o.pengeluaran.length < 15) o.pengeluaran.push({ item: String(k['Item Kegiatan'] || '').slice(0, 60), rp: n });
+        });
+      }
+      return o;
     });
     return potong(st);
   }
@@ -618,9 +637,9 @@ function botNative_(a) {
     if (fInv.photoBase64) { baru.invoiceBase64 = fInv.photoBase64; baru.invoiceMime = fInv.photoMime; baru.invoiceKet = a.keterangan || ''; }
     return baru;
   }
-  if (j === 'strategi_baru') return { action: 'add_strategi', nama: a.nama, pesan: a.pesan, lane: a.lane || [], channel: a.channel || [], mulai: a.mulai, selesai: a.selesai || '', pic: a.pic, status: a.status || 'Ide', kalender: a.kalender !== false };
+  if (j === 'strategi_baru') return { action: 'add_strategi', nama: a.nama, pesan: a.pesan, lane: a.lane || [], channel: a.channel || [], mulai: a.mulai, selesai: a.selesai || '', pic: a.pic, status: a.status || 'Ide', kalender: a.kalender !== false, kegiatan: a.kegiatan || [] };
   if (j === 'status_strategi') return { action: 'update_strategi_status', id: a.id, status: a.status };
-  if (j === 'ubah_strategi') { var uS = { action: 'update_strategi', id: a.id }; ['nama', 'pesan', 'lane', 'channel', 'mulai', 'selesai', 'pic', 'status', 'kalender'].forEach(function (k) { if (a[k] !== undefined && a[k] !== null) uS[k] = a[k]; }); return uS; }
+  if (j === 'ubah_strategi') { var uS = { action: 'update_strategi', id: a.id }; ['nama', 'pesan', 'lane', 'channel', 'mulai', 'selesai', 'pic', 'status', 'kalender', 'kegiatan'].forEach(function (k) { if (a[k] !== undefined && a[k] !== null) uS[k] = a[k]; }); return uS; }
   if (j === 'tanggal_strategi') { var ts = { action: 'update_strategi_tanggal', id: a.id }; if (a.mulai) ts.mulai = a.mulai; if (a.selesai !== undefined && a.selesai !== null) ts.selesai = a.selesai; if (typeof a.kalender === 'boolean') ts.kalender = a.kalender; return ts; }
   if (j === 'hasil_event_baru') return { action: 'add_hasil_event', nama: a.nama, tanggal: a.tanggal, channel: Array.isArray(a.channel) ? a.channel[0] : a.channel, komunitas: a.komunitas || '', kode: a.kode || '',
     hadir: a.hadir || 0, coba: a.coba || 0, tanya: a.tanya || 0, order: a.order || 0, ugc: a.ugc || 0, strategi: a.strategi || '', pic: a.pic, kegiatan: a.kegiatan || [] };
