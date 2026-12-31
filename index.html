@@ -192,12 +192,27 @@
       </div>
     </div>
     <div id="view-seeding" style="display:none">
+      <div class="kol-atas"><span class="seg" role="group" aria-label="Isi Seeding">
+        <button type="button" id="sgSampel" class="on" onclick="setIsiSeeding('sampel')">Sampel</button>
+        <button type="button" id="sgKol" onclick="setIsiSeeding('kol')">KOL</button>
+      </span></div>
+      <div id="isiSampel">
       <div class="toolbar">
         <span class="sub">Bagi sampel ke kreator supaya bikin konten. Tim mengajukan, approver / admin Zerodeo yang meng-acc.</span>
         <span class="push"><button class="btn green" onclick="openSeeding()">+ Ajukan seeding</button></span>
       </div>
       <div class="sd-filter" id="sdFilter"></div>
       <div id="sdList" class="sd-list"><div class="empty">Memuat…</div></div>
+      </div>
+      <div id="isiKol" hidden>
+        <div class="toolbar">
+          <input type="text" id="kolCari" placeholder="Cari nama atau akun…" aria-label="Cari KOL" oninput="renderKol()">
+          <span class="push"><span class="count" id="kolWaktu"></span><button type="button" class="btn ghost" id="kolMuat" onclick="muatKol()">⟳ Baca ulang</button></span>
+        </div>
+        <div class="note" id="kolNote" hidden></div>
+        <div class="sd-filter" id="kolFilter"></div>
+        <div id="kolList" class="sd-list"></div>
+      </div>
     </div>
   </section>
 
@@ -258,6 +273,15 @@
   <div class="modal-box wide">
     <div id="sdd-isi"></div>
     <div class="modal-actions"><button type="button" class="btn-cancel" onclick="closeModal('m-seeddetail')">Tutup</button></div>
+  </div>
+</div>
+
+<!-- ================= POPUP: Rincian KOL (hanya dilihat) ================= -->
+<div class="modal-overlay" id="m-kol">
+  <div class="modal-box wide">
+    <h3 id="kd-judul"></h3>
+    <div id="kd-isi"></div>
+    <div class="modal-actions"><button type="button" class="btn-cancel" onclick="closeModal('m-kol')">Tutup</button></div>
   </div>
 </div>
 
@@ -812,6 +836,7 @@
 <script src="massal.js"></script>
 <script src="marketing.js"></script>
 <script src="seeding.js"></script>
+<script src="kol.js"></script>
 <script>boot();</script>
 <!-- Winwin: asisten Pinggiran (dimuat dari Hub; login dikenali dari token Zerodeo yang dibuat Hub) -->
 <script src="https://hub.pinggiran.workers.dev/asisten.js" data-app="Zerodeo" data-sesi-app="zerodeo" data-sesi-key="zerodeo_hub_token" data-naik="64" defer></script>

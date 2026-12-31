@@ -235,6 +235,13 @@ di-deploy lewat Vercel/GitHub; repo cuma nyimpen biar ada version history-nya):
 - `Antrean.gs` — file TERPISAH (opsional): antrean usulan strategi dari Claude di tab
   `usulan_claude`. Lihat bagian "Antrean usulan Claude" di bawah.
 
+## KOL (Marketing > Seeding > KOL)
+
+`Kol.gs` (file TERPISAH bernama "Kol") membaca langsung tab `KOL` di Sheet List Affiliate setiap tab KOL dibuka:
+hanya baris dengan Respon "Deal", tanpa kontak, alamat, rate card, harga, dan pembayaran. Tidak ada pemicu, salinan, atau
+penulisan. Isi Script Property `KOL_SHEET_ID` (ID Sheet-nya **jangan** ditulis di repo ini), jalankan `kolCek` sekali dari
+editor, lalu Deploy New version. Bot membacanya lewat `baca_zerodeo` jenis `kol`.
+
 ## Antrean usulan Claude
 
 Claude menulis usulan strategi ke tab `usulan_claude` lewat koneksi Google Sheets (tidak menyentuh
@@ -242,7 +249,7 @@ tab `strategi` dan tidak memegang secret). Baris yang dicentang **Setuju** dimas
 `antreanProses` (pemicu tiap 5 menit, atau menu **Antrean Claude -> Proses sekarang**) lewat
 `add_strategi` yang sama dengan form web: validasi, ID, log aktivitas (pelaku `antrean-claude`),
 sinkron ke Tracker, dan kabar Telegram. Hasilnya ditulis di baris itu (`Masuk` + ID strategi, atau
-`Gagal` + alasannya; centang baris gagal dilepas). Lane/Channel harus yang sudah ada, dan antrean
+`Gagal` + alasannya; centang baris gagal dilepas). Lane, Channel, dan PIC harus yang sudah ada, dan antrean
 tidak menautkan pengeluaran Budgeting.
 
 Pasang: tambah file `Antrean` di project Apps Script, paste `Antrean.gs`, Save, lalu jalankan

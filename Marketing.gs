@@ -258,6 +258,9 @@ function mkt_resolveLabels_(tabName, labels) {
 function mkt_handlePost(data) {
   // web memanggil ini di belakang setelah menyimpan: kabar Telegram yang tertunda dikirim (Hub.gs), tanpa menahan simpanannya
   if (data && data.action === 'kirim_kabar') return typeof zKabarKirimAntre_ === 'function' ? zKabarKirimAntre_() : { ok: true, terkirim: 0 };
+  // daftar KOL yang sudah Deal, dibaca langsung dari Sheet List Affiliate (Kol.gs). Hanya membaca.
+  // Menumpang aksi tugas_tracker (baca: 'kol'), karena Marketing.gs lama tidak mengenal aksi baru dan Code.gs menganggap aksi asing = tambah kegiatan.
+  if (data && data.action === 'tugas_tracker' && data.baca === 'kol') return typeof kol_baca_ === 'function' ? kol_baca_() : { ok: false, kol_error: true, error: 'File Kol belum dipasang di Apps Script Zerodeo.' };
   // tugas Tracker di project Zerodeo (untuk ditampilkan & "dijadikan strategi"), dibaca dari Hub
   if (data && data.action === 'tugas_tracker') return typeof zTugasTracker_ === 'function' ? zTugasTracker_() : { ok: true, tugas: [] };
   // sekali jalan: semua strategi & seeding yang masih aktif dikirim ke Tracker (approver / admin)

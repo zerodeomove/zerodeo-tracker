@@ -478,6 +478,11 @@ function botBaca_(uid, peran, q) {
     });
     return potong(bs);
   }
+  // KOL yang sudah Deal (Sheet List Affiliate, Kol.gs): tanpa kontak, alamat, harga, dan pembayaran, sama dengan web
+  if (jenis === 'kol') {
+    if (typeof kol_bot_ !== 'function') throw new Error('File Kol belum dipasang di Apps Script Zerodeo.');
+    return kol_bot_(q, BOT_BACA_MAKS);
+  }
   if (jenis === 'hasil_event') {
     var keg = uang ? kegiatan() : [];
     var byId = {};
@@ -934,7 +939,7 @@ function zTugasTracker_() {
 // Dipanggil setelah aksi berhasil. Kegagalan mencatat log tidak boleh menggagalkan aksinya.
 function logAktivitas_(data, out) {
   try {
-    if (data.action === 'get_data' || data.action === 'pending' || data.action === 'kirim_kabar') return;
+    if (data.action === 'get_data' || data.action === 'pending' || data.action === 'kirim_kabar' || data.baca === 'kol') return;
     var res = JSON.parse(out.getContent());
     if (!res || res.ok !== true) return;
     var ids = [];

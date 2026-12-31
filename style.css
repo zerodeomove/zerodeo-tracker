@@ -632,3 +632,19 @@ body.massal-on #ww .ww-gel { bottom: 108px !important; transition: bottom .25s e
 .mode-tambah button { flex: 1; border: 0; background: none; border-radius: 9px; padding: 8px 6px; font: inherit; font-weight: 600; font-size: 14px; color: var(--text-muted); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .mode-tambah button small { font-weight: 400; font-size: 11.5px; }
 .mode-tambah button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+/* ===== Seeding → KOL (hanya dilihat) ===== */
+.kol-atas { margin: 0 0 12px; }
+#kolList .sd-card { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; min-width: 0; overflow-wrap: anywhere; }
+.kol-sow { font-size: 12.5px; margin-top: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#kolList .sd-angka { margin-top: 8px; }
+.kol-sek { padding: 10px 0; border-top: 1px dashed var(--border); font-size: 13px; }
+.kol-sek .j { font-size: 12px; color: var(--text-muted); margin-bottom: 3px; }
+.kol-sek .isi { white-space: pre-line; overflow-wrap: anywhere; }
+.kol-akun { margin: 0 0 12px; }
+.kol-link { display: flex; flex-wrap: wrap; gap: 6px; }
+.kol-link a { padding: 6px 10px; }
+.modal-box .kol-angka { width: 100%; min-width: 0; border-collapse: collapse; border: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.modal-box .kol-angka th, .modal-box .kol-angka td { text-align: right; padding: 6px 4px; border: 0; border-top: 1px solid var(--border); background: none; font-weight: 400; }
+.modal-box .kol-angka thead th { border-top: 0; color: var(--text-muted); font-size: 12px; }
+.modal-box .kol-angka th:first-child, .modal-box .kol-angka td:first-child { text-align: left; }

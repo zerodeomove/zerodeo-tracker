@@ -15,6 +15,7 @@
  *      Baris yang gagal centangnya dilepas, supaya tidak dicoba terus; perbaiki lalu centang lagi.
  *
  * Batasan sengaja:
+ *   - PIC harus ada di tab Tim (id atau nama). Satu saja tidak dikenal, barisnya ditolak.
  *   - Lane dan Channel harus yang sudah ada (dan tidak disembunyikan). Antrean tidak membuat label baru,
  *     supaya salah ketik tidak menambah lane/channel.
  *   - Antrean tidak menautkan pengeluaran Budgeting (kolom Kegiatan). Uang tetap diatur dari web.
@@ -140,8 +141,9 @@ function antreanProses() {
       try {
         var cek = antreanCekLabel_(ambil('Lane'), lanes, 'Lane');
         var cekCh = antreanCekLabel_(ambil('Channel'), channels, 'Channel');
-        if (cek.error || cekCh.error) {
-          res = { ok: false, error: cek.error || cekCh.error };
+        var cekPic = antreanCekPic_(ambil('PIC'));
+        if (cek.error || cekCh.error || cekPic.error) {
+          res = { ok: false, error: [cek.error, cekCh.error, cekPic.error].filter(Boolean).join(' ') };
         } else {
           var data = {
             action: 'add_strategi',
@@ -151,7 +153,7 @@ function antreanProses() {
             channel: cekCh.labels,
             mulai: antreanTanggal_(ambil('Mulai')),
             selesai: antreanTanggal_(ambil('Selesai')),
-            pic: String(ambil('PIC') || ''),
+            pic: cekPic.ids.join(', '),
             status: String(ambil('Status') || '').trim() || 'Ide',
             kalender: String(ambil('Kalender') || '').trim().toLowerCase() !== 'tidak',
             via: 'antrean'
@@ -218,6 +220,19 @@ function antreanCekLabel_(v, map, nama) {
   });
   if (asing.length) return { error: nama + ' belum ada di daftar: ' + asing.join(', ') + '. Tambah dulu dari web, atau pakai yang sudah ada.' };
   return { labels: labels };
+}
+
+// "Lenno, yanuar" -> ['lenno', 'yanuar'] kalau semuanya ada di tab Tim; selain itu error (form web melewatkan nama asing diam-diam).
+function antreanCekPic_(v) {
+  var bagian = String(v === undefined || v === null ? '' : v).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  if (!bagian.length) return { error: 'PIC wajib diisi.' };
+  var ids = [], asing = [];
+  bagian.forEach(function (b) {
+    var id = normalizePic_(b);
+    if (!id) asing.push(b); else if (ids.indexOf(id) === -1) ids.push(id);
+  });
+  if (asing.length) return { error: 'PIC tidak ada di tab Tim: ' + asing.join(', ') + '. Pakai id atau nama persis seperti di tab Tim.' };
+  return { ids: ids };
 }
 
 // Sel tanggal -> "yyyy-MM-dd" (sel bisa berisi Date atau teks).

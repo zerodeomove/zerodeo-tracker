@@ -395,6 +395,7 @@ function showView(view) {
   $('view-strategi').style.display = view === 'strategi' ? '' : 'none';
   $('view-event').style.display = view === 'event' ? '' : 'none';
   if ($('view-seeding')) $('view-seeding').style.display = view === 'seeding' ? '' : 'none';
+  if (view === 'seeding' && typeof bukaTabKol === 'function') bukaTabKol();
   history.replaceState(null, '', '#' + view);
   if (view === 'strategi' && typeof geserKeHariIni === 'function') geserKeHariIni();
 }

@@ -55,7 +55,9 @@ assert.strictEqual(sel(3, 'Status Antrean'), ''); ok('baris belum dicentang tida
 assert.strictEqual(sel(4, 'Status Antrean'), 'Gagal'); assert(/Lane belum ada di daftar: Vital Fres/.test(sel(4, 'Pesan Sistem'))); assert.strictEqual(sel(4, 'Setuju'), false);
 assert.strictEqual(e.sheets.lane.rows.length, jumlahLaneAwal); ok('lane salah ketik ditolak, tidak membuat lane baru, centang dilepas');
 assert(/Channel belum ada/.test(sel(5, 'Pesan Sistem'))); ok('channel yang disembunyikan tidak boleh dipakai');
-assert(/PIC tidak dikenali/.test(sel(6, 'Pesan Sistem'))); ok('PIC tidak dikenal ditolak oleh validasi web');
+assert(/PIC tidak ada di tab Tim: orang-asing/.test(sel(6, 'Pesan Sistem'))); ok('PIC tidak dikenal ditolak');
+const cekPic = (v) => JSON.parse(JSON.stringify(e.ctx.antreanCekPic_(v)));
+assert(/PIC tidak ada di tab Tim: Yanuarr\./.test(cekPic('Lenno, Yanuarr').error)); assert.deepStrictEqual(cekPic('Lenno, yanuar, lenno'), { ids: ['lenno', 'yanuar'] }); assert(/wajib/.test(cekPic(' ').error)); ok('dua PIC, satu salah tulis: ditolak dan disebut namanya');
 assert(/Pesan inti wajib/.test(sel(7, 'Pesan Sistem'))); ok('pesan inti kosong ditolak oleh validasi web');
 const S8 = e.sheets.strategi.rows.find((r) => r[0] === sel(8, 'ID Strategi'));
 assert(S8 && /^ =/.test(S8[1]) && S8[10] === 'tidak'); ok('teks berawalan = disimpan sebagai teks; isian Kalender "tidak" diikuti');
