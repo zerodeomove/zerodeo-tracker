@@ -232,6 +232,22 @@ di-deploy lewat Vercel/GitHub; repo cuma nyimpen biar ada version history-nya):
 - `Marketing.gs` — file TERPISAH di project Apps Script (tombol "+" di sebelah Files ->
   Script -> beri nama "Marketing"), jangan digabung ke Code.gs. Tab `strategi`, `lane`,
   `channel`, `hasil_event` dibuat otomatis saat pertama kali dipanggil.
+- `Antrean.gs` — file TERPISAH (opsional): antrean usulan strategi dari Claude di tab
+  `usulan_claude`. Lihat bagian "Antrean usulan Claude" di bawah.
+
+## Antrean usulan Claude
+
+Claude menulis usulan strategi ke tab `usulan_claude` lewat koneksi Google Sheets (tidak menyentuh
+tab `strategi` dan tidak memegang secret). Baris yang dicentang **Setuju** dimasukkan oleh
+`antreanProses` (pemicu tiap 5 menit, atau menu **Antrean Claude -> Proses sekarang**) lewat
+`add_strategi` yang sama dengan form web: validasi, ID, log aktivitas (pelaku `antrean-claude`),
+sinkron ke Tracker, dan kabar Telegram. Hasilnya ditulis di baris itu (`Masuk` + ID strategi, atau
+`Gagal` + alasannya; centang baris gagal dilepas). Lane/Channel harus yang sudah ada, dan antrean
+tidak menautkan pengeluaran Budgeting.
+
+Pasang: tambah file `Antrean` di project Apps Script, paste `Antrean.gs`, Save, lalu jalankan
+fungsi `antreanPasang` sekali dari editor (izinkan akses saat diminta). Tidak perlu deploy ulang
+web app untuk antrean, karena berjalan dari pemicu. Matikan dengan `antreanLepas`.
 
 ## Environment variable Vercel
 
@@ -298,6 +314,7 @@ sebagai pengenal stabil, misalnya untuk penanda "menunggu tindakan" di Hub Pingg
 ```
 node tests/p0.test.js
 node tests/sso.test.js
+node tests/antrean.test.js
 ```
 
 Menguji pengecekan secret, jalur GET/POST, proxy, pengisian ID, dan (`tests/sso.test.js`) token Hub, peran, approve tanpa PIN, PIC sebagai ID, sinkron tim, titik merah, dan log aktivitas (dengan Google API palsu).
